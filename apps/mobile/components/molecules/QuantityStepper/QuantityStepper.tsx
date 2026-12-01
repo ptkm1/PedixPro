@@ -45,6 +45,12 @@ export function QuantityStepper({
   const [focused, setFocused] = useState(false);
   const draftRef = useRef(draft);
   draftRef.current = draft;
+  /**
+   * Só confirma digitação se houve tecla real (dígito/backspace).
+   * Evita o repro iOS: foco + select-all + Done sem digitar → qty saltava
+   * para 99 (texto nativo espúrio no dismiss, não refletido no draft visual).
+   */
+  const typedRef = useRef(false);
 
   /** Fundo suave na cor da marca (primaryMuted no light é cinza genérico). */
   const shellBg = isDark ? colors.primaryMuted : `${colors.primary}14`;
@@ -62,7 +68,12 @@ export function QuantityStepper({
     return next;
   };
 
-  const commit = (raw: string) => {
+  const commitTyped = (raw: string) => {
+    if (!typedRef.current) {
+      setDraft(String(value));
+      return;
+    }
+    typedRef.current = false;
     const cleaned = raw.replace(/\D/g, "");
     if (cleaned === "") {
       setDraft(String(value));
@@ -150,15 +161,33 @@ export function QuantityStepper({
         blurOnSubmit
         // Sem maxLength curto: quantidades ≥100 (estoque 297/552) precisam caber.
         onFocus={() => {
+          typedRef.current = false;
           setFocused(true);
           setDraft(String(value));
         }}
-        onChangeText={(t) => setDraft(t.replace(/\D/g, ""))}
+        onKeyPress={(e) => {
+          const k = e.nativeEvent.key;
+          if (k === "Backspace" || k === "Delete" || /^\d$/.test(k)) {
+            typedRef.current = true;
+          }
+        }}
+        onChangeText={(t) => {
+          const cleaned = t.replace(/\D/g, "");
+          const prev = draftRef.current;
+          // Fallback quando number-pad não dispara onKeyPress: só marca
+          // edição incremental (evita saltos espúrios tipo "1" → "99" no Done).
+          const incremental =
+            (cleaned.startsWith(prev) && cleaned.length === prev.length + 1) ||
+            (prev.startsWith(cleaned) && cleaned.length === prev.length - 1) ||
+            (cleaned.length <= 1 && prev.length >= 1);
+          if (incremental) typedRef.current = true;
+          setDraft(cleaned);
+        }}
         onBlur={() => {
           setFocused(false);
-          commit(draftRef.current);
+          commitTyped(draftRef.current);
         }}
-        onSubmitEditing={() => commit(draftRef.current)}
+        onSubmitEditing={() => commitTyped(draftRef.current)}
         style={[
           styles.input,
           fullWidth ? styles.inputFull : null,
