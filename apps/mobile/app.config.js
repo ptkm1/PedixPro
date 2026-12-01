@@ -19,6 +19,8 @@ const buildProfile = process.env.EAS_BUILD_PROFILE?.trim() || "";
 const isStoreBuild = buildProfile === "production";
 const allowCleartext =
   !isStoreBuild && process.env.EXPO_ALLOW_CLEARTEXT !== "0";
+/** Project ID EAS — também usado na URL de OTA (`expo-updates`). */
+const easProjectId = "533c4fc8-7849-4180-bdb5-5d27fd5be149";
 const plugins = (appJson.expo.plugins || []).filter((plugin) => {
   if (!isStoreBuild) return true;
   return plugin !== "expo-dev-client";
@@ -34,6 +36,18 @@ if (isStoreBuild && !/^https:\/\//i.test(publicApiUrl)) {
 module.exports = {
   ...appJson.expo,
   plugins,
+  /**
+   * Política `appVersion` (recomendada pelo Expo / `eas update:configure` no SDK 55):
+   * runtimeVersion = `expo.version` (ex.: "1.0.3"). Cada release de loja com version bump
+   * ganha um alvo OTA distinto. Preferimos isto a `fingerprint` (ainda experimental
+   * nas docs oficiais de deployment).
+   */
+  runtimeVersion: {
+    policy: "appVersion",
+  },
+  updates: {
+    url: `https://u.expo.dev/${easProjectId}`,
+  },
   android: {
     ...appJson.expo.android,
     usesCleartextTraffic: allowCleartext,
@@ -53,7 +67,7 @@ module.exports = {
     apiUrl: publicApiUrl || undefined,
     googleMapsApiKey: googleMapsApiKey || undefined,
     eas: {
-      projectId: "533c4fc8-7849-4180-bdb5-5d27fd5be149",
+      projectId: easProjectId,
     },
   },
 };
