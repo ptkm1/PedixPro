@@ -27,6 +27,8 @@ export type CartBottomSheetProps = {
   canFinalize: boolean;
   lineTotal: (line: CartLine) => number;
   onQtyChange: (line: CartLine, qty: number) => void;
+  /** Teto de qtd por linha (ex.: estoque quando a venda bloqueia sem estoque). */
+  qtyMaxForLine?: (line: CartLine) => number | undefined;
   onOpenDiscount: (line: CartLine) => void;
   onRemoveLine: (line: CartLine) => void;
   canOverrideUnitPrice?: boolean;
@@ -99,6 +101,7 @@ export function CartBottomSheet({
   canFinalize,
   lineTotal,
   onQtyChange,
+  qtyMaxForLine,
   onOpenDiscount,
   onRemoveLine,
   canOverrideUnitPrice,
@@ -201,6 +204,7 @@ export function CartBottomSheet({
                     <QuantityStepper
                       value={line.qty}
                       min={0}
+                      max={qtyMaxForLine?.(line)}
                       onChange={(qty) => onQtyChange(line, qty)}
                     />
                     <Pressable

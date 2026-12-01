@@ -808,6 +808,17 @@ export default function QuickSaleScreen() {
           onQtyChange={(line, qty) =>
             s.setCartQty(s.cartProductStub(line), qty)
           }
+          qtyMaxForLine={(line) => {
+            const p = s.cartProductStub(line);
+            if (
+              p.blockSaleWhenOutOfStock &&
+              typeof p.stockQty === "number" &&
+              Number.isFinite(p.stockQty)
+            ) {
+              return Math.max(0, Math.floor(p.stockQty));
+            }
+            return undefined;
+          }}
           onOpenDiscount={(line) => setDiscountLine(line)}
           onRemoveLine={(line) => s.setCartQty(s.cartProductStub(line), 0)}
           canOverrideUnitPrice={s.canOverrideUnitPrice}

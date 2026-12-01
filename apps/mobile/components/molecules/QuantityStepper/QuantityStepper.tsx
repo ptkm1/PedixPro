@@ -1,6 +1,6 @@
 import { useTheme } from "@/lib/theme";
 import { Minus, Plus } from "lucide-react-native";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Pressable,
   StyleSheet,
@@ -43,6 +43,8 @@ export function QuantityStepper({
   const { colors, isDark } = useTheme();
   const [draft, setDraft] = useState(String(value));
   const [focused, setFocused] = useState(false);
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
 
   /** Fundo suave na cor da marca (primaryMuted no light é cinza genérico). */
   const shellBg = isDark ? colors.primaryMuted : `${colors.primary}14`;
@@ -76,6 +78,14 @@ export function QuantityStepper({
     setDraft(String(next));
   };
 
+  const stepBy = (delta: number) => {
+    const next = clamp(value + delta);
+    if (next === value) return;
+    onChange(next);
+    // Mantém o input visível alinhado aos totais mesmo com o campo focado.
+    setDraft(String(next));
+  };
+
   const atMin = disabled || value <= min;
   const atMax =
     disabled ||
@@ -83,11 +93,15 @@ export function QuantityStepper({
 
   const shellH = compact ? 34 : 40;
   const btnSize = compact ? 24 : 32;
-  const inputW = compact ? 40 : 48;
+  // Largura mínima para 3–4 dígitos (evita “teto” visual de 2 chars ≈ 99).
+  const inputMinW = compact ? 56 : 68;
   const iconSize = compact ? 15 : 18;
   const fontSize = compact ? 15 : 17;
   const shellRadius = shellH / 2;
   const btnRadius = btnSize / 2;
+  const display = focused ? draft : String(value);
+  const digitCount = Math.max(display.length, 1);
+  const inputW = Math.max(inputMinW, digitCount * (compact ? 11 : 13) + 12);
 
   return (
     <View
@@ -120,20 +134,21 @@ export function QuantityStepper({
             opacity: atMin ? 0.35 : 1,
           },
         ]}
-        onPress={() => onChange(clamp(value - 1))}
+        onPress={() => stepBy(-1)}
         accessibilityLabel="Diminuir quantidade"
       >
         <Minus size={iconSize} color={colors.primary} strokeWidth={2.75} />
       </Pressable>
 
       <TextInput
-        value={focused ? draft : String(value)}
+        value={display}
         editable={!disabled}
         keyboardType="number-pad"
         inputMode="numeric"
         selectTextOnFocus
         returnKeyType="done"
         blurOnSubmit
+        // Sem maxLength curto: quantidades ≥100 (estoque 297/552) precisam caber.
         onFocus={() => {
           setFocused(true);
           setDraft(String(value));
@@ -141,14 +156,14 @@ export function QuantityStepper({
         onChangeText={(t) => setDraft(t.replace(/\D/g, ""))}
         onBlur={() => {
           setFocused(false);
-          commit(draft);
+          commit(draftRef.current);
         }}
-        onSubmitEditing={() => commit(draft)}
+        onSubmitEditing={() => commit(draftRef.current)}
         style={[
           styles.input,
           fullWidth ? styles.inputFull : null,
           {
-            ...(fullWidth ? {} : { width: inputW }),
+            ...(fullWidth ? {} : { minWidth: inputMinW, width: inputW }),
             height: btnSize,
             fontSize,
             color: colors.primary,
@@ -171,7 +186,7 @@ export function QuantityStepper({
             opacity: atMax ? 0.35 : 1,
           },
         ]}
-        onPress={() => onChange(clamp(value + 1))}
+        onPress={() => stepBy(1)}
         accessibilityLabel="Aumentar quantidade"
       >
         <Plus
@@ -218,7 +233,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
     fontWeight: "800",
     letterSpacing: 0.2,
-    paddingHorizontal: 2,
+    paddingHorizontal: 4,
     paddingVertical: 0,
     flexGrow: 0,
     flexShrink: 0,
@@ -227,7 +242,8 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     flexShrink: 1,
     flexBasis: 0,
-    minWidth: 36,
+    // Antes: minWidth 36 ≈ 2 dígitos; agora comporta 3–4+ no flex do tile.
+    minWidth: 56,
     width: undefined,
   },
 });
