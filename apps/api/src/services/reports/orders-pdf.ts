@@ -1,6 +1,7 @@
 import type { OrderStatus, Prisma } from "@prisma/client";
 import { prisma } from "../../db.js";
 import { decToNum } from "../../util/money.js";
+import { resolveOrderItemUnitCost } from "../../util/order-item-cost.js";
 import { sellerLabelOrDirect } from "../../util/order-seller-filter.js";
 import { drawOrderPdfContents, type OrderPdfInput } from "../order-pdf.js";
 import { loadOrderForPdf, orderToPdfInput } from "../order-pdf-load.js";
@@ -89,6 +90,7 @@ function formatProfitPct(pct: number | null): string {
 type OrderItemForProfit = {
   quantity: number;
   unitPrice: unknown;
+  unitCost?: unknown | null;
   product: { costPrice?: unknown | null } | null;
 };
 
@@ -98,8 +100,7 @@ function lineProfitParts(it: OrderItemForProfit): {
   hasCost: boolean;
 } {
   const revenue = decToNum(it.unitPrice) * it.quantity;
-  const unitCost =
-    it.product?.costPrice != null ? decToNum(it.product.costPrice) : null;
+  const unitCost = resolveOrderItemUnitCost(it);
   return {
     revenue,
     cost: unitCost != null ? unitCost * it.quantity : 0,

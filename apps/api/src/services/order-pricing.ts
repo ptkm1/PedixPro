@@ -38,6 +38,8 @@ export type ComputedSaleLine = {
   productId: string;
   quantity: number;
   unitPrice: number;
+  /** Custo de cadastro no momento do cálculo (gravado no item). */
+  unitCost: number | null;
   productName: string;
   commissionPercent: number;
   commissionAmount: number;
@@ -209,10 +211,14 @@ export async function computeSaleOrder(params: ComputeSaleOrderParams): Promise<
       (lineTotal * resolvedCommission.percent) / 100,
     );
 
+    const unitCost =
+      prod.costPrice != null ? roundMoney(decToNum(prod.costPrice)) : null;
+
     computedLines.push({
       productId: prod.id,
       quantity: input.quantity,
       unitPrice,
+      unitCost,
       productName: prod.name,
       commissionPercent: resolvedCommission.percent,
       commissionAmount,
