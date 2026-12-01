@@ -40,7 +40,12 @@ export function StatCard({
           </ThemedText>
           <ThemedText
             variant="display"
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.65}
+            ellipsizeMode="tail"
             style={[
+              styles.value,
               { marginTop: compact ? 5 : 8 },
               compact && { fontSize: 22, lineHeight: 26 },
             ]}
@@ -177,6 +182,10 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   body: { flex: 1, minWidth: 0 },
+  value: {
+    width: "100%",
+    flexShrink: 1,
+  },
   trendRow: {
     flexDirection: "row",
     alignItems: "center",

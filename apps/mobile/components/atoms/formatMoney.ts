@@ -4,9 +4,14 @@ export function fmtMoney(n: number): string {
 }
 
 /** Placeholder estável para não quebrar layout ao ocultar valores. */
-export const MASKED_MONEY = "R$ ••••";
+export const MASKED_MONEY = "R$\u00A0••••";
+
+/** Label monetário com NBSP para manter "R$" + valor na mesma linha. */
+export function moneyLabel(amount: number): string {
+  return `R$\u00A0${fmtMoney(amount)}`;
+}
 
 /** Exibe valor formatado ou máscara quando a preferência de privacidade está ativa. */
 export function displayMoney(hidden: boolean, amount: number): string {
-  return hidden ? MASKED_MONEY : `R$ ${fmtMoney(amount)}`;
+  return hidden ? MASKED_MONEY : moneyLabel(amount);
 }
