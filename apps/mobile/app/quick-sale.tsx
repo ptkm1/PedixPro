@@ -9,9 +9,10 @@ import { CatalogFiltersModal } from "@/components/molecules/CatalogFiltersModal"
 import { CatalogViewModeToggle } from "@/components/molecules/CatalogViewModeToggle";
 import { DiscountSheet } from "@/components/molecules/DiscountSheet";
 import { DeliveryRecipientCard } from "@/components/molecules/DeliveryRecipientCard";
+import { OrderFlowStepper } from "@/components/molecules/OrderFlowStepper";
 import { OrderSummaryPanel } from "@/components/molecules/OrderSummaryPanel";
 import { CATALOG_SEARCH_PLACEHOLDER } from "@/lib/catalog-search";
-import type { CartLine, QuickSaleTab } from "@/lib/sale/types";
+import type { CartLine } from "@/lib/sale/types";
 import { formatCustomerCode } from "@pedidos/shared";
 import {
     ChevronDown,
@@ -47,12 +48,6 @@ import { useThemedStyles } from "../hooks/useThemedStyles";
 import type { SaleProduct } from "../lib/sale/types";
 import { useTheme } from "../lib/theme";
 import { createQuickSaleStyles } from "@/styles/quick-sale.styles";
-
-const TABS: { id: QuickSaleTab; label: string }[] = [
-  { id: "clientes", label: "Clientes" },
-  { id: "produtos", label: "Produtos" },
-  { id: "finalizar", label: "Finalizar" },
-];
 
 export default function QuickSaleScreen() {
   const styles = useThemedStyles(createQuickSaleStyles);
@@ -125,34 +120,16 @@ export default function QuickSaleScreen() {
 
   const toastBottom = footerHeight + 8;
 
-  const tabBar = (
-    <View style={styles.tabBar}>
-      {TABS.map((t) => {
-        const active = s.tab === t.id;
-        const locked =
-          t.id !== "clientes" && !s.customerId
-            ? true
-            : t.id === "finalizar" && !s.canAccessFinalize;
-        return (
-          <Pressable
-            key={t.id}
-            style={[styles.tabItem, active && styles.tabItemActive]}
-            onPress={() => s.goTab(t.id)}
-            accessibilityState={{ selected: active, disabled: locked }}
-          >
-            <Text
-              style={[
-                styles.tabLabel,
-                active && styles.tabLabelActive,
-                locked && styles.tabLabelLocked,
-              ]}
-            >
-              {t.label}
-            </Text>
-          </Pressable>
-        );
-      })}
-    </View>
+  const flowStepper = (
+    <OrderFlowStepper
+      activeId={s.tab}
+      onStepPress={(id) => s.goTab(id)}
+      isStepLocked={(id) =>
+        id !== "clientes" && !s.customerId
+          ? true
+          : id === "finalizar" && !s.canAccessFinalize
+      }
+    />
   );
 
   const creditBlock =
@@ -668,7 +645,7 @@ export default function QuickSaleScreen() {
           ) : undefined
         }
       />
-      {tabBar}
+      {flowStepper}
       <KeyboardAvoidingScreen style={styles.flex} offset={8}>
         {s.tab === "clientes" ? clientesTab : null}
 
