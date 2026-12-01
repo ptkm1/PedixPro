@@ -15,13 +15,14 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, printPdf } from "@/lib/api";
 import { getErrorMessage } from "@/lib/api-error";
 import { formatOrderCode } from "@/lib/order-code";
 import { cn } from "@/lib/utils";
 import {
   DIRECT_SALE_LABEL,
   canOverrideOrderUnitPrice,
+  canRead,
   canWrite as canWritePermission,
 } from "@pedidos/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -183,6 +184,9 @@ export function OrderReleasePage() {
     (user!.role === "ADMIN" || user!.role === "MANAGER") &&
     canWritePermission(user!.role, "orders", user!.permissions);
   const canEditItems = canWrite && canOverrideOrderUnitPrice(user?.role);
+  const canPrint80mm = Boolean(
+    user && canRead(user.role, "orders_print_80mm", user.permissions),
+  );
 
   const listQs = useMemo(() => {
     const p = new URLSearchParams();
@@ -227,6 +231,16 @@ export function OrderReleasePage() {
     enabled: Boolean(selectedId),
   });
 
+  const { data: releaseSummary } = useQuery({
+    queryKey: ["admin", "pending-release-summary"],
+    queryFn: () =>
+      apiFetch<{
+        count: number;
+        printOrderOnRelease?: boolean;
+        printOrderOnReleaseFormat?: "A4" | "MM80";
+      }>("/admin/orders/pending-release-summary"),
+  });
+
   const { data: history = [] } = useQuery({
     queryKey: ["admin", "order-release-history", selectedId],
     queryFn: () =>
@@ -254,16 +268,40 @@ export function OrderReleasePage() {
   };
 
   const releaseMut = useMutation({
-    mutationFn: (action: "APPROVE" | "REJECT" | "HOLD") =>
-      apiFetch(`/admin/orders/${selectedId}/release`, {
+    mutationFn: ({
+      action,
+      orderId,
+    }: {
+      action: "APPROVE" | "REJECT" | "HOLD";
+      orderId: string;
+    }) =>
+      apiFetch(`/admin/orders/${orderId}/release`, {
         method: "POST",
         body: JSON.stringify({ action, note: note.trim() || null }),
       }),
-    onSuccess: (_data, action) => {
+    onSuccess: async (_data, vars) => {
       setActionError(null);
       setNote("");
       invalidate();
-      if (action !== "HOLD") {
+      if (
+        vars.action === "APPROVE" &&
+        releaseSummary?.printOrderOnRelease
+      ) {
+        const use80 =
+          releaseSummary.printOrderOnReleaseFormat === "MM80" &&
+          canPrint80mm;
+        const path = use80
+          ? `/admin/orders/${vars.orderId}/pdf-80mm`
+          : `/admin/orders/${vars.orderId}/pdf`;
+        try {
+          await printPdf(path);
+        } catch {
+          setActionError(
+            "Pedido liberado, mas não foi possível abrir a impressão.",
+          );
+        }
+      }
+      if (vars.action !== "HOLD") {
         setSearchParams((prev) => {
           const next = new URLSearchParams(prev);
           next.delete("orderId");
@@ -293,7 +331,7 @@ export function OrderReleasePage() {
       tone: action === "REJECT" ? "danger" : "default",
     });
     if (!ok) return;
-    releaseMut.mutate(action);
+    releaseMut.mutate({ action, orderId: selectedId });
   }
 
   const reasons = parseCreditReasons(selected?.creditHoldReasons);

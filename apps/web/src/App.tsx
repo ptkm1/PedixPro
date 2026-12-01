@@ -106,6 +106,7 @@ import { CustomerSettingsPage } from "./pages/settings/CustomerSettingsPage";
 import { EstablishmentsSettingsPage } from "./pages/settings/EstablishmentsSettingsPage";
 import { HomePanelSettingsPage } from "./pages/settings/HomePanelSettingsPage";
 import { OrderFlowSettingsPage } from "./pages/settings/OrderFlowSettingsPage";
+import { OrderPrintSettingsPage } from "./pages/settings/OrderPrintSettingsPage";
 import { OrderSyncSettingsPage } from "./pages/settings/OrderSyncSettingsPage";
 import { CatalogPriceDisplaySettingsPage } from "./pages/settings/CatalogPriceDisplaySettingsPage";
 import { TeamsPage } from "./pages/TeamsPage";
@@ -441,6 +442,10 @@ function AppRoutes() {
             <Route
               path="configuracoes/pedidos-sincronizacao"
               element={<OrderSyncSettingsPage />}
+            />
+            <Route
+              path="configuracoes/pedidos-impressao"
+              element={<OrderPrintSettingsPage />}
             />
             <Route
               path="configuracoes/catalogo-precos"
