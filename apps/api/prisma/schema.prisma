@@ -1630,6 +1630,8 @@ model OrderItem {
   product     Product  @relation(fields: [productId], references: [id], onDelete: Restrict)
   quantity    Int
   unitPrice   Decimal  @db.Decimal(12, 2)
+  /// Custo unitário vigente no momento da venda. Relatórios de lucro usam este valor.
+  unitCost    Decimal? @db.Decimal(12, 2)
   productName String
   commissionPercent Decimal? @db.Decimal(5, 2)
   commissionAmount  Decimal? @db.Decimal(14, 2)
