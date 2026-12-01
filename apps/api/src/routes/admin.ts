@@ -575,6 +575,8 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
           sellerShowUnassignedCustomers: true,
           customerRegistrationMode: true,
           sellerCanEditQueuedSales: true,
+          printOrderOnRelease: true,
+          printOrderOnReleaseFormat: true,
           autoInactivateCustomersAfterMonths: true,
           homeIndicators: true,
         },
@@ -590,6 +592,8 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
       customerRegistrationMode:
         org?.customerRegistrationMode ?? ("AUTO" as const),
       sellerCanEditQueuedSales: org?.sellerCanEditQueuedSales ?? false,
+      printOrderOnRelease: org?.printOrderOnRelease ?? false,
+      printOrderOnReleaseFormat: org?.printOrderOnReleaseFormat ?? "A4",
       autoInactivateCustomersAfterMonths:
         org?.autoInactivateCustomersAfterMonths ?? false,
       homeIndicators: parseHomeIndicators(org?.homeIndicators),
@@ -616,6 +620,8 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
           .enum(["AUTO", "REQUIRE_APPROVAL"])
           .optional(),
         sellerCanEditQueuedSales: z.boolean().optional(),
+        printOrderOnRelease: z.boolean().optional(),
+        printOrderOnReleaseFormat: z.enum(["A4", "MM80"]).optional(),
         autoInactivateCustomersAfterMonths: z.boolean().optional(),
         homeIndicators: z
           .array(homeIndicatorKeySchema)
@@ -634,6 +640,8 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
       body.data.sellerShowUnassignedCustomers === undefined &&
       body.data.customerRegistrationMode === undefined &&
       body.data.sellerCanEditQueuedSales === undefined &&
+      body.data.printOrderOnRelease === undefined &&
+      body.data.printOrderOnReleaseFormat === undefined &&
       body.data.autoInactivateCustomersAfterMonths === undefined &&
       body.data.homeIndicators === undefined
     ) {
@@ -687,6 +695,14 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
               sellerCanEditQueuedSales: body.data.sellerCanEditQueuedSales,
             }
           : {}),
+        ...(body.data.printOrderOnRelease !== undefined
+          ? { printOrderOnRelease: body.data.printOrderOnRelease }
+          : {}),
+        ...(body.data.printOrderOnReleaseFormat !== undefined
+          ? {
+              printOrderOnReleaseFormat: body.data.printOrderOnReleaseFormat,
+            }
+          : {}),
         ...(body.data.autoInactivateCustomersAfterMonths !== undefined
           ? {
               autoInactivateCustomersAfterMonths:
@@ -701,6 +717,8 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
         sellerShowUnassignedCustomers: true,
         customerRegistrationMode: true,
         sellerCanEditQueuedSales: true,
+        printOrderOnRelease: true,
+        printOrderOnReleaseFormat: true,
         autoInactivateCustomersAfterMonths: true,
         homeIndicators: true,
       },
@@ -712,6 +730,8 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
       sellerShowUnassignedCustomers: updated.sellerShowUnassignedCustomers,
       customerRegistrationMode: updated.customerRegistrationMode,
       sellerCanEditQueuedSales: updated.sellerCanEditQueuedSales,
+      printOrderOnRelease: updated.printOrderOnRelease,
+      printOrderOnReleaseFormat: updated.printOrderOnReleaseFormat,
       autoInactivateCustomersAfterMonths:
         updated.autoInactivateCustomersAfterMonths,
       homeIndicators: parseHomeIndicators(updated.homeIndicators),
@@ -5762,13 +5782,26 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
   /** Alias amigável para o contador da Liberação de Pedidos. */
   app.get("/orders/pending-release-summary", async (req) => {
     const auth = req.auth!;
-    const count = await prisma.order.count({
-      where: {
-        ...orderScopeWhere(auth),
-        status: "PENDING_CREDIT_APPROVAL",
-      },
-    });
-    return { count };
+    const [count, org] = await Promise.all([
+      prisma.order.count({
+        where: {
+          ...orderScopeWhere(auth),
+          status: "PENDING_CREDIT_APPROVAL",
+        },
+      }),
+      prisma.organization.findUnique({
+        where: { id: auth.organizationId },
+        select: {
+          printOrderOnRelease: true,
+          printOrderOnReleaseFormat: true,
+        },
+      }),
+    ]);
+    return {
+      count,
+      printOrderOnRelease: org?.printOrderOnRelease ?? false,
+      printOrderOnReleaseFormat: org?.printOrderOnReleaseFormat ?? "A4",
+    };
   });
 
   app.post("/orders/:id/release", async (req, reply) => {

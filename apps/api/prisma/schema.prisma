@@ -49,6 +49,12 @@ enum OrderSyncMode {
   MANUAL
 }
 
+/// Formato do PDF ao imprimir o pedido na liberação.
+enum OrderPrintFormat {
+  A4
+  MM80
+}
+
 /// Como o catálogo do app do vendedor exibe preços das tabelas (só visualização).
 enum CatalogPriceDisplayMode {
   ALL
@@ -323,6 +329,9 @@ model Organization {
   customerRegistrationMode CustomerRegistrationMode @default(AUTO)
   /// Se true, o vendedor pode editar quantidades de vendas na fila offline antes de sincronizar.
   sellerCanEditQueuedSales Boolean @default(false)
+  /// Se true, ao liberar o pedido o escritório abre a impressão (diálogo do navegador).
+  printOrderOnRelease Boolean @default(false)
+  printOrderOnReleaseFormat OrderPrintFormat @default(A4)
   /// Se true, clientes sem pedido confirmado há 6 meses passam a INACTIVE (reativam ao comprar).
   autoInactivateCustomersAfterMonths Boolean @default(false)
   /// Se true, a org permite gerar Indicadores IA (exige plano com reports_ai).

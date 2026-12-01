@@ -17,6 +17,7 @@ import {
   CreditCard,
   History,
   LayoutDashboard,
+  Printer,
   RefreshCw,
   Shield,
   Table,
@@ -111,6 +112,12 @@ export function SystemSettingsPage() {
           title: "Fluxo do pedido",
           description: "Etapas do Kanban e do detalhe do pedido",
           icon: Workflow,
+        },
+        {
+          to: "/configuracoes/pedidos-impressao",
+          title: "Impressão de pedidos",
+          description: "Imprimir ao liberar (A4 ou cupom 80mm)",
+          icon: Printer,
         },
       ]
     : [];
@@ -275,7 +282,7 @@ export function SystemSettingsPage() {
         <SettingsCategory
           id="pedidos"
           title="Pedidos e app do vendedor"
-          description="Sincronização, edição na fila e etapas do fluxo de pedido."
+          description="Sincronização, edição na fila, etapas do fluxo e impressão na liberação."
         >
           <FormSection
             title="Atalhos"
