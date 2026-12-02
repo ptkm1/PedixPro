@@ -1,0 +1,317 @@
+import { ThemedTextInput } from "@/components/atoms/ThemedTextInput";
+import {
+  ProductCatalogTile,
+  type CatalogTileProduct,
+} from "@/components/organisms/ProductCatalogTile";
+import { CATALOG_SEARCH_PLACEHOLDER } from "@/lib/catalog-search";
+import { useTheme } from "@/lib/theme";
+import { ScanBarcode, Search, SlidersHorizontal, X } from "lucide-react-native";
+import {
+  FlatList,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+export type ProductPickerSheetProps = {
+  visible: boolean;
+  onClose: () => void;
+  products: CatalogTileProduct[];
+  emptyMessage: string;
+  productQuery: string;
+  onProductQueryChange: (q: string) => void;
+  filterActive?: boolean;
+  onOpenFilters: () => void;
+  onOpenBarcode?: () => void;
+  favoriteIds: Set<string>;
+  onToggleFavorite: (productId: string) => void;
+  qtyByProductId: Record<string, number>;
+  onAddPress: (product: CatalogTileProduct) => void;
+  onQtyChange: (product: CatalogTileProduct, qty: number) => void;
+  listTileWidth: number;
+};
+
+/**
+ * Bottom sheet de catálogo para a etapa Produtos (busca + lista + concluir).
+ * Visual Pedix dark/cyan; regras de qtd/estoque ficam no caller.
+ */
+export function ProductPickerSheet({
+  visible,
+  onClose,
+  products,
+  emptyMessage,
+  productQuery,
+  onProductQueryChange,
+  filterActive,
+  onOpenFilters,
+  onOpenBarcode,
+  favoriteIds,
+  onToggleFavorite,
+  qtyByProductId,
+  onAddPress,
+  onQtyChange,
+  listTileWidth,
+}: ProductPickerSheetProps) {
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  const sheetMaxH = Math.min(height * 0.88, 720);
+
+  return (
+    <Modal
+      visible={visible}
+      transparent
+      animationType="slide"
+      onRequestClose={onClose}
+    >
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+      >
+        <Pressable
+          style={styles.backdrop}
+          onPress={onClose}
+          accessibilityLabel="Fechar seleção de produtos"
+        >
+          <View style={styles.backdropFill} />
+        </Pressable>
+
+        <View
+          style={[
+            styles.sheet,
+            {
+              backgroundColor: colors.card,
+              borderColor: colors.border,
+              maxHeight: sheetMaxH,
+              paddingBottom: Math.max(insets.bottom, 12),
+            },
+          ]}
+        >
+          <View style={[styles.handle, { backgroundColor: colors.border }]} />
+
+          <View style={styles.headerRow}>
+            <Text style={[styles.title, { color: colors.text }]}>
+              Selecionar produto
+            </Text>
+            <Pressable
+              onPress={onClose}
+              hitSlop={10}
+              accessibilityLabel="Fechar"
+              style={[
+                styles.closeBtn,
+                { backgroundColor: colors.surfaceMuted },
+              ]}
+            >
+              <X size={18} color={colors.textSecondary} strokeWidth={2.4} />
+            </Pressable>
+          </View>
+
+          <View
+            style={[
+              styles.searchRow,
+              {
+                backgroundColor: colors.searchBackground,
+                borderColor: colors.inputBorder,
+              },
+            ]}
+          >
+            <Search
+              size={18}
+              color={colors.iconMuted}
+              style={styles.searchIcon}
+            />
+            <ThemedTextInput
+              style={styles.searchInput}
+              placeholder={CATALOG_SEARCH_PLACEHOLDER}
+              value={productQuery}
+              onChangeText={onProductQueryChange}
+              autoCorrect={false}
+              autoCapitalize="none"
+              returnKeyType="search"
+            />
+            {productQuery.length > 0 ? (
+              <Pressable
+                style={styles.iconBtn}
+                onPress={() => onProductQueryChange("")}
+                accessibilityLabel="Limpar busca"
+                hitSlop={8}
+              >
+                <X size={18} color={colors.textSecondary} strokeWidth={2.4} />
+              </Pressable>
+            ) : null}
+            <Pressable
+              style={styles.iconBtn}
+              onPress={onOpenFilters}
+              accessibilityLabel="Filtros"
+            >
+              <SlidersHorizontal
+                size={20}
+                color={colors.primary}
+                strokeWidth={2.2}
+              />
+              {filterActive ? (
+                <View
+                  style={[styles.filterBadge, { backgroundColor: colors.primary }]}
+                />
+              ) : null}
+            </Pressable>
+            {onOpenBarcode ? (
+              <Pressable
+                style={[
+                  styles.scanBtn,
+                  { backgroundColor: colors.primary },
+                ]}
+                onPress={onOpenBarcode}
+                accessibilityLabel="Ler código de barras"
+              >
+                <ScanBarcode
+                  size={20}
+                  color={colors.primaryForeground}
+                  strokeWidth={2.2}
+                />
+              </Pressable>
+            ) : null}
+          </View>
+
+          <FlatList
+            data={products}
+            keyExtractor={(item) => item.id}
+            style={styles.list}
+            contentContainerStyle={styles.listContent}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            ListEmptyComponent={
+              <Text style={[styles.empty, { color: colors.textMuted }]}>
+                {emptyMessage}
+              </Text>
+            }
+            renderItem={({ item: p }) => (
+              <ProductCatalogTile
+                variant="list"
+                tileWidth={listTileWidth}
+                product={p}
+                favorite={favoriteIds.has(p.id)}
+                onToggleFavorite={() => onToggleFavorite(p.id)}
+                onAddPress={() => onAddPress(p)}
+                onQtyChange={(qty) => onQtyChange(p, qty)}
+                qtyInCart={qtyByProductId[p.id]}
+              />
+            )}
+          />
+
+          <Pressable
+            style={[styles.confirmBtn, { backgroundColor: colors.primary }]}
+            onPress={onClose}
+            accessibilityLabel="Concluir seleção de produtos"
+          >
+            <Text
+              style={[styles.confirmTxt, { color: colors.primaryForeground }]}
+            >
+              Concluir
+            </Text>
+          </Pressable>
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1, justifyContent: "flex-end" },
+  backdrop: { ...StyleSheet.absoluteFillObject },
+  backdropFill: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.55)",
+  },
+  sheet: {
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    borderTopWidth: 1,
+    paddingTop: 8,
+    paddingHorizontal: 14,
+    gap: 10,
+    minHeight: 420,
+  },
+  handle: {
+    alignSelf: "center",
+    width: 44,
+    height: 4,
+    borderRadius: 2,
+    marginBottom: 4,
+  },
+  headerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 2,
+  },
+  title: {
+    fontSize: 18,
+    fontWeight: "800",
+  },
+  closeBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  searchRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingLeft: 10,
+    overflow: "hidden",
+  },
+  searchIcon: { marginRight: 4 },
+  searchInput: {
+    flex: 1,
+    borderWidth: 0,
+    backgroundColor: "transparent",
+    minHeight: 44,
+  },
+  iconBtn: {
+    width: 40,
+    height: 40,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  filterBadge: {
+    position: "absolute",
+    top: 8,
+    right: 8,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  scanBtn: {
+    width: 40,
+    height: 40,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  list: { flexGrow: 1, flexShrink: 1 },
+  listContent: { gap: 8, paddingBottom: 8, paddingTop: 4 },
+  empty: {
+    textAlign: "center",
+    paddingVertical: 28,
+    fontSize: 14,
+  },
+  confirmBtn: {
+    height: 52,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  confirmTxt: {
+    fontSize: 16,
+    fontWeight: "800",
+  },
+});
