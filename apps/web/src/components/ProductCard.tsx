@@ -2,6 +2,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
+    formatMoneyAmount,
     formatProductStockLabel,
     formatProductUnitLabel,
     isProductSaleBlockedByStock,
@@ -101,7 +102,7 @@ export function ProductCard({
           ) : null}
 
           <p className="text-sm font-bold text-success">
-            R$ {Number.isFinite(price) ? price.toFixed(2) : "—"}
+            R$ {Number.isFinite(price) ? formatMoneyAmount(price) : "—"}
           </p>
           {unitLabel ? (
             <p className="text-[10px] text-muted-foreground">{unitLabel}</p>

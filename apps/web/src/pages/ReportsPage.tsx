@@ -1,4 +1,5 @@
 import { useAuth } from "@/auth/AuthContext";
+import { formatMoneyAmount } from "@pedidos/shared";
 import { ManagementReportsPanel } from "@/components/ManagementReportsPanel";
 import { AppSelect } from "@/components/ui/app-select";
 import {
@@ -37,7 +38,7 @@ type TeamSalesSummary = {
 };
 
 function fmtMoney(n: number): string {
-  return n.toFixed(2).replace(".", ",");
+  return formatMoneyAmount(n);
 }
 
 export function ReportsPage() {

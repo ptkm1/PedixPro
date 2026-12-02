@@ -1,7 +1,19 @@
 import { SafeScreen, TabBarIcon } from "@/components/layout";
+import {
+    TAB_BAR_HEIGHT,
+    TAB_FAB_GAP,
+    TAB_SIDE_MARGIN,
+    tabBarBottomOffset,
+} from "@/components/layout/tabBarMetrics";
 import { useAuth } from "@/context/AuthContext";
-import type { EventArg, NavigationState } from "@react-navigation/native";
+import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
+import {
+    CommonActions,
+    type EventArg,
+    type NavigationState,
+} from "@react-navigation/native";
 import { BlurView } from "expo-blur";
+import { LinearGradient } from "expo-linear-gradient";
 import { Redirect, Tabs, useRouter } from "expo-router";
 import {
     ClipboardCheck,
@@ -10,8 +22,10 @@ import {
     ShoppingBag,
     Users,
 } from "lucide-react-native";
+import { useEffect, useState } from "react";
 import {
     ActivityIndicator,
+    Keyboard,
     Platform,
     Pressable,
     StyleSheet,
@@ -22,24 +36,13 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "../../lib/theme";
 import { colorWithAlpha } from "../../lib/theme/colorAlpha";
 
-const TAB_BAR_HEIGHT = Platform.select({ ios: 84, android: 64 }) ?? 64;
-
-function tabBarHeight(bottomInset: number) {
-  return (
-    TAB_BAR_HEIGHT +
-    Math.max(bottomInset - (Platform.OS === "ios" ? 20 : 0), 0)
-  );
-}
-
 function QuickSaleFab() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors, isDark } = useTheme();
-  const bottom = tabBarHeight(insets.bottom) + 2;
-  const glassTint = colorWithAlpha(
-    colors.primary,
-    isDark ? 0.22 : 0.18,
-  );
+  const bottom =
+    tabBarBottomOffset(insets.bottom) + TAB_BAR_HEIGHT + TAB_FAB_GAP;
+  const glassTint = colorWithAlpha(colors.primary, isDark ? 0.22 : 0.18);
   const rim = colorWithAlpha(isDark ? "#a5e8ff" : colors.primary, 0.45);
 
   return (
@@ -54,7 +57,10 @@ function QuickSaleFab() {
           shadowColor: colors.primary,
           backgroundColor:
             Platform.OS === "android"
-              ? colorWithAlpha(isDark ? "#0d2438" : "#ffffff", isDark ? 0.72 : 0.45)
+              ? colorWithAlpha(
+                  isDark ? "#0d2438" : "#ffffff",
+                  isDark ? 0.72 : 0.45,
+                )
               : "transparent",
         },
       ]}
@@ -62,7 +68,9 @@ function QuickSaleFab() {
     >
       <BlurView
         intensity={Platform.OS === "ios" ? (isDark ? 48 : 64) : 36}
-        tint={isDark ? "systemThinMaterialDark" : "systemUltraThinMaterialLight"}
+        tint={
+          isDark ? "systemThinMaterialDark" : "systemUltraThinMaterialLight"
+        }
         // FAB fica fora do SafeScreen — sem blurTarget no Android
         blurMethod={Platform.OS === "android" ? "none" : undefined}
         style={StyleSheet.absoluteFillObject}
@@ -80,9 +88,170 @@ function QuickSaleFab() {
       />
       <View style={fabStyles.content}>
         <ClipboardCheck color={colors.primary} size={22} strokeWidth={2.5} />
-        <Text style={[fabStyles.label, { color: colors.primary }]}>Nova venda</Text>
+        <Text style={[fabStyles.label, { color: colors.primary }]}>
+          Nova venda
+        </Text>
       </View>
     </Pressable>
+  );
+}
+
+/** Vidro da tab — mesmo blur/borda do GlassSurface; no Android, o fallback do FAB. */
+function TabBarGlass() {
+  const { isDark } = useTheme();
+  const nativeBlur = Platform.OS === "ios";
+  const tint = isDark
+    ? colorWithAlpha("#0d2438", nativeBlur ? 0.5 : 0.72)
+    : nativeBlur
+      ? colorWithAlpha("#FFFFFF", 0.28)
+      : colorWithAlpha("#F7F8FA", 0.72);
+
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <BlurView
+        intensity={nativeBlur ? (isDark ? 55 : 72) : 36}
+        tint={
+          isDark ? "systemThinMaterialDark" : "systemUltraThinMaterialLight"
+        }
+        blurMethod={Platform.OS === "android" ? "none" : undefined}
+        style={StyleSheet.absoluteFillObject}
+      />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: tint }]} />
+      {!isDark && nativeBlur ? (
+        <LinearGradient
+          colors={[
+            "rgba(255,255,255,0.55)",
+            "rgba(255,255,255,0)",
+            "rgba(0,0,0,0.03)",
+          ]}
+          locations={[0, 0.55, 1]}
+          start={{ x: 0.5, y: 0 }}
+          end={{ x: 0.5, y: 1 }}
+          style={StyleSheet.absoluteFillObject}
+        />
+      ) : null}
+      <View
+        style={[
+          tabStyles.topEdge,
+          {
+            backgroundColor: colorWithAlpha(
+              isDark ? "#a5e8ff" : "#ffffff",
+              isDark ? 0.22 : 1,
+            ),
+          },
+        ]}
+      />
+    </View>
+  );
+}
+
+function tabA11yLabel(
+  options: BottomTabBarProps["descriptors"][string]["options"],
+  fallback: string,
+) {
+  if (typeof options.tabBarAccessibilityLabel === "string") {
+    return options.tabBarAccessibilityLabel;
+  }
+  if (typeof options.title === "string" && options.title.length > 0) {
+    return options.title;
+  }
+  return fallback;
+}
+
+function isHiddenTab(
+  options: BottomTabBarProps["descriptors"][string]["options"],
+) {
+  const flat = StyleSheet.flatten(options.tabBarItemStyle);
+  return flat?.display === "none";
+}
+
+function FloatingTabBar({ state, descriptors, navigation, insets }: BottomTabBarProps) {
+  const { colors, isDark } = useTheme();
+  const focusedKey = state.routes[state.index]?.key;
+  const hideOnKeyboard =
+    (focusedKey
+      ? descriptors[focusedKey]?.options.tabBarHideOnKeyboard
+      : undefined) ?? true;
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+
+  useEffect(() => {
+    const showEvent =
+      Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
+    const hideEvent =
+      Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
+    const onShow = Keyboard.addListener(showEvent, () =>
+      setKeyboardVisible(true),
+    );
+    const onHide = Keyboard.addListener(hideEvent, () =>
+      setKeyboardVisible(false),
+    );
+    return () => {
+      onShow.remove();
+      onHide.remove();
+    };
+  }, []);
+
+  if (hideOnKeyboard && keyboardVisible) return null;
+
+  const rim = isDark ? colors.tabBarBorder : colors.glassBorder;
+  const bottom = tabBarBottomOffset(insets.bottom);
+
+  return (
+    <View
+      style={[
+        tabStyles.shell,
+        {
+          bottom,
+          borderColor: rim,
+          shadowColor: isDark ? "#000" : "#9CA3AF",
+          shadowOpacity: isDark ? 0.35 : 0.12,
+          elevation: isDark ? 6 : 0,
+        },
+      ]}
+    >
+      <TabBarGlass />
+      <View style={tabStyles.row}>
+        {state.routes.map((route, index) => {
+          const { options } = descriptors[route.key];
+          if (isHiddenTab(options)) return null;
+          const focused = state.index === index;
+          const color = focused ? colors.primary : colors.iconMuted;
+          const label = tabA11yLabel(options, route.name);
+
+          const onPress = () => {
+            const event = navigation.emit({
+              type: "tabPress",
+              target: route.key,
+              canPreventDefault: true,
+            });
+            if (focused || event.defaultPrevented) return;
+            navigation.dispatch({
+              ...CommonActions.navigate(route),
+              target: state.key,
+            });
+          };
+
+          return (
+            <Pressable
+              key={route.key}
+              accessibilityRole={Platform.OS === "ios" ? "button" : "tab"}
+              accessibilityState={{ selected: focused }}
+              accessibilityLabel={label}
+              onPress={onPress}
+              onLongPress={() => {
+                navigation.emit({
+                  type: "tabLongPress",
+                  target: route.key,
+                });
+              }}
+              style={tabStyles.item}
+            >
+              {options.tabBarIcon?.({ focused, color, size: 18 })}
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
   );
 }
 
@@ -128,7 +297,6 @@ const HIDDEN_TAB = { href: null } as const;
 export default function TabsLayout() {
   const { user, loading } = useAuth();
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
 
   if (loading) {
     return (
@@ -142,34 +310,13 @@ export default function TabsLayout() {
     return <Redirect href="/login" />;
   }
 
-  const tabHeight = tabBarHeight(insets.bottom);
-
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <Tabs
+        tabBar={(props) => <FloatingTabBar {...props} />}
         screenOptions={{
           headerShown: false,
           tabBarHideOnKeyboard: true,
-          tabBarActiveTintColor: colors.primary,
-          tabBarInactiveTintColor: colors.iconMuted,
-          tabBarLabelStyle: {
-            fontSize: 11,
-            fontWeight: "600",
-            marginTop: 2,
-          },
-          tabBarStyle: {
-            backgroundColor: colors.tabBar,
-            borderTopColor: colors.tabBarBorder,
-            borderTopWidth: 1,
-            height: tabHeight,
-            paddingTop: 8,
-            paddingBottom: Math.max(
-              insets.bottom,
-              Platform.OS === "ios" ? 20 : 8,
-            ),
-            elevation: 0,
-            shadowOpacity: 0,
-          },
           sceneStyle: { backgroundColor: colors.background },
         }}
       >
@@ -177,7 +324,7 @@ export default function TabsLayout() {
           name="index"
           options={{
             title: "Início",
-            tabBarLabel: "Início",
+            tabBarAccessibilityLabel: "Início",
             tabBarIcon: tabIcon(LayoutDashboard),
           }}
           listeners={tabPressPopToRoot("index")}
@@ -186,7 +333,7 @@ export default function TabsLayout() {
           name="vendas"
           options={{
             title: "Vendas",
-            tabBarLabel: "Vendas",
+            tabBarAccessibilityLabel: "Vendas",
             tabBarIcon: tabIcon(ShoppingBag),
           }}
           listeners={tabPressPopToRoot("vendas")}
@@ -195,7 +342,7 @@ export default function TabsLayout() {
           name="customers"
           options={{
             title: "Clientes",
-            tabBarLabel: "Clientes",
+            tabBarAccessibilityLabel: "Clientes",
             tabBarIcon: tabIcon(Users),
           }}
           listeners={tabPressPopToRoot("customers")}
@@ -204,7 +351,7 @@ export default function TabsLayout() {
           name="route-plan"
           options={{
             title: "Rota",
-            tabBarLabel: "Rota",
+            tabBarAccessibilityLabel: "Rota",
             tabBarIcon: tabIcon(MapPin),
           }}
           listeners={tabPressPopToRoot("route-plan")}
@@ -225,6 +372,42 @@ export default function TabsLayout() {
     </View>
   );
 }
+
+const tabStyles = StyleSheet.create({
+  shell: {
+    position: "absolute",
+    left: TAB_SIDE_MARGIN,
+    right: TAB_SIDE_MARGIN,
+    height: TAB_BAR_HEIGHT,
+    borderRadius: TAB_BAR_HEIGHT / 2,
+    borderWidth: StyleSheet.hairlineWidth * 1.5,
+    overflow: "hidden",
+    backgroundColor: "transparent",
+    zIndex: 20,
+    shadowOffset: { width: 0, height: 6 },
+    shadowRadius: 16,
+  },
+  topEdge: {
+    position: "absolute",
+    top: 0,
+    left: 16,
+    right: 16,
+    height: StyleSheet.hairlineWidth * 2,
+    zIndex: 2,
+  },
+  row: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    zIndex: 3,
+  },
+  item: {
+    flex: 1,
+    height: "100%",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+});
 
 const fabStyles = StyleSheet.create({
   wrap: {

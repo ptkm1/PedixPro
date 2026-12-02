@@ -1,3 +1,4 @@
+import { formatMoneyAmount } from "@pedidos/shared";
 import type { CommissionPayableReport } from "../commission-payable-report.js";
 
 function xmlEscape(value: string): string {
@@ -13,7 +14,7 @@ function cell(value: string, type: "String" | "Number" = "String"): string {
 }
 
 function moneyCell(n: number): string {
-  return cell(n.toFixed(2).replace(".", ","), "String");
+  return cell(formatMoneyAmount(n), "String");
 }
 
 function fmtDate(iso: string): string {

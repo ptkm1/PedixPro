@@ -1,3 +1,5 @@
+import { formatMoneyAmount } from "./price-resolve.js";
+
 const SALE_UNIT_LABELS: Record<string, string> = {
   UN: "Unidade",
   CX: "Caixa",
@@ -46,7 +48,7 @@ export function formatProductPriceWithUnit(
   price: number,
   attributes?: Record<string, unknown> | null,
 ): string {
-  const money = `R$ ${price.toFixed(2)}`;
+  const money = `R$ ${formatMoneyAmount(price)}`;
   const unit = formatProductUnitLabel(attributes);
   return unit ? `${money} · ${unit}` : money;
 }

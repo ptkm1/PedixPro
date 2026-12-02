@@ -1,6 +1,8 @@
-/** Formata valor monetário para exibição em pt-BR (duas casas, vírgula decimal). */
+import { formatMoneyAmount } from "@pedidos/shared";
+
+/** Formata valor monetário para exibição em pt-BR (milhar e duas casas). */
 export function fmtMoney(n: number): string {
-  return n.toFixed(2).replace(".", ",");
+  return formatMoneyAmount(n);
 }
 
 /** Placeholder estável para não quebrar layout ao ocultar valores. */

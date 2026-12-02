@@ -37,7 +37,7 @@ export default function OfflineQueueScreen() {
         }
         showBack
       />
-      <MobileScreen scroll noBottomInset>
+      <MobileScreen scroll>
         <ThemedText variant="bodySm" muted>
           {manual
             ? "Envio manual ativo: os pedidos ficam nesta fila até você tocar em Sincronizar agora — mesmo com internet."

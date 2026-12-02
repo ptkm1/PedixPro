@@ -30,6 +30,7 @@ import type {
 import {
     canWrite,
     customerToForm,
+    formatMoneyAmount,
     emptyCustomerForm,
     formToCustomerPayload,
     formatCnpjMask,
@@ -1232,9 +1233,7 @@ export function CustomersPage() {
                               row.creditOverdueAmount > 0 ? (
                                 <div className="mt-1 text-xs text-muted-foreground">
                                   Vencido R${" "}
-                                  {row.creditOverdueAmount
-                                    .toFixed(2)
-                                    .replace(".", ",")}
+                                  {formatMoneyAmount(row.creditOverdueAmount)}
                                 </div>
                               ) : null}
                             </div>
@@ -1249,9 +1248,7 @@ export function CustomersPage() {
                               {row.creditOpenAmount != null ? (
                                 <div className="mt-1 text-xs text-muted-foreground">
                                   R${" "}
-                                  {row.creditOpenAmount
-                                    .toFixed(2)
-                                    .replace(".", ",")}
+                                  {formatMoneyAmount(row.creditOpenAmount)}
                                 </div>
                               ) : null}
                             </div>

@@ -4,7 +4,6 @@ import type { AppColors } from "../lib/theme/types";
 export function createRoutePlanStyles(c: AppColors) {
   return StyleSheet.create({
     root: { flex: 1, backgroundColor: c.background },
-    scroll: { paddingBottom: 120 },
     lead: {
       paddingHorizontal: 16,
       paddingTop: 12,

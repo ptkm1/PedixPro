@@ -28,7 +28,7 @@ export default function OfflineEditScreen() {
         subtitle={s.customerLabel ?? "Fila offline"}
         showBack
       />
-      <MobileScreen scroll noBottomInset>
+      <MobileScreen scroll>
         {s.loading ? (
           <ActivityIndicator color={colors.primary} />
         ) : s.loadError ? (

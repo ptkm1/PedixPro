@@ -63,6 +63,7 @@ import {
     fetchSellerPricingSync,
     SELLER_PRICING_KEY,
     sellerOfflineStaleTime,
+    sellerProductPriceOptionsKey,
     SELLER_ORG_SETTINGS_KEY,
     SELLER_PRICE_TABLES_KEY,
 } from "../../lib/seller-offline-queries";
@@ -167,6 +168,8 @@ export function useQuickSaleScreen() {
   const productTapTimers = useRef<Map<string, ReturnType<typeof setTimeout>>>(
     new Map(),
   );
+  const inFlightAddQty = useRef<Map<string, number>>(new Map());
+  const pricePickGen = useRef(0);
   const repeatAppliedRef = useRef<string | null>(null);
 
   const isOnline = useNetInfoOnline();
@@ -193,7 +196,7 @@ export function useQuickSaleScreen() {
   const orgDefaultMaxDiscount =
     orgSettings?.defaultMaxSellerDiscountPercent ?? null;
 
-  const { data: cachedPriceTables = [] } = useQuery({
+  useQuery({
     queryKey: SELLER_PRICE_TABLES_KEY,
     staleTime: sellerOfflineStaleTime,
     queryFn: fetchSellerPriceTables,
@@ -605,22 +608,32 @@ export function useQuickSaleScreen() {
   const resolvePriceOptions = useCallback(
     async (productId: string): Promise<ProductPriceTableOption[]> => {
       if (!customerId) return [];
-      try {
-        const res = await apiFetch<{ options: ProductPriceTableOption[] }>(
-          `/seller/products/${productId}/price-options?customerId=${encodeURIComponent(customerId)}`,
-        );
-        return res.options ?? [];
-      } catch (e) {
-        if (!isNetworkError(e)) throw e;
-        return filterCachedPriceOptionsForProduct({
-          tables: cachedPriceTables as CachedPriceTable[],
-          productId,
-          customerId,
-          regionId: selectedCustomer?.regionId ?? null,
-        });
-      }
+      const regionId = selectedCustomer?.regionId ?? null;
+      return qc.fetchQuery({
+        queryKey: sellerProductPriceOptionsKey(customerId, productId),
+        staleTime: sellerOfflineStaleTime,
+        queryFn: async () => {
+          try {
+            const res = await apiFetch<{ options: ProductPriceTableOption[] }>(
+              `/seller/products/${productId}/price-options?customerId=${encodeURIComponent(customerId)}`,
+            );
+            return res.options ?? [];
+          } catch (e) {
+            if (!isNetworkError(e)) throw e;
+            const tables =
+              qc.getQueryData<CachedPriceTable[]>(SELLER_PRICE_TABLES_KEY) ??
+              [];
+            return filterCachedPriceOptionsForProduct({
+              tables,
+              productId,
+              customerId,
+              regionId,
+            });
+          }
+        },
+      });
     },
-    [cachedPriceTables, customerId, selectedCustomer?.regionId],
+    [customerId, qc, selectedCustomer?.regionId],
   );
 
   const applyProductWithPriceOption = useCallback(
@@ -670,17 +683,26 @@ export function useQuickSaleScreen() {
         return;
       }
 
+      const gen = ++pricePickGen.current;
+      const qtyNow = () => inFlightAddQty.current.get(p.id) ?? qty;
+      const cached =
+        qc.getQueryData<ProductPriceTableOption[]>(
+          sellerProductPriceOptionsKey(customerId, p.id),
+        ) ?? [];
       setPriceTablePicker({
         product: p,
-        qty,
-        options: [],
-        loading: true,
+        qty: qtyNow(),
+        options: cached.length > 1 ? cached : [],
+        loading: cached.length <= 1,
       });
+
       try {
         const options = await resolvePriceOptions(p.id);
+        if (pricePickGen.current !== gen) return;
+        const chosenQty = qtyNow();
         if (options.length <= 1) {
           setPriceTablePicker(null);
-          const ok = applyProductWithPriceOption(p, qty, options[0] ?? null);
+          const ok = applyProductWithPriceOption(p, chosenQty, options[0] ?? null);
           if (!ok) return;
           showToast({
             message: `${p.name} · adicionado`,
@@ -691,11 +713,12 @@ export function useQuickSaleScreen() {
         }
         setPriceTablePicker({
           product: p,
-          qty,
+          qty: chosenQty,
           options,
           loading: false,
         });
       } catch (e) {
+        if (pricePickGen.current !== gen) return;
         setPriceTablePicker(null);
         const msg =
           e instanceof Error
@@ -715,6 +738,7 @@ export function useQuickSaleScreen() {
       bumpQty,
       cart,
       customerId,
+      qc,
       resolvePriceOptions,
       showToast,
     ],
@@ -723,6 +747,7 @@ export function useQuickSaleScreen() {
   const confirmPriceTableOption = useCallback(
     (option: ProductPriceTableOption) => {
       if (!priceTablePicker) return;
+      pricePickGen.current += 1;
       const { product, qty } = priceTablePicker;
       setPriceTablePicker(null);
       const ok = applyProductWithPriceOption(product, qty, option);
@@ -738,6 +763,7 @@ export function useQuickSaleScreen() {
   );
 
   const closePriceTablePicker = useCallback(() => {
+    pricePickGen.current += 1;
     setPriceTablePicker(null);
   }, []);
 
@@ -751,19 +777,37 @@ export function useQuickSaleScreen() {
       const id = p.id;
       const timers = productTapTimers.current;
       const pending = timers.get(id);
+      if (cart[id]) {
+        if (pending !== undefined) {
+          clearTimeout(pending);
+          timers.delete(id);
+          void beginAddProduct(p, 2);
+          return;
+        }
+        const t = setTimeout(() => {
+          timers.delete(id);
+          void beginAddProduct(p, 1);
+        }, PRODUCT_DOUBLE_TAP_MS);
+        timers.set(id, t);
+        return;
+      }
       if (pending !== undefined) {
         clearTimeout(pending);
         timers.delete(id);
-        void beginAddProduct(p, 2);
+        inFlightAddQty.current.set(id, 2);
+        setPriceTablePicker((prev) =>
+          prev && prev.product.id === id ? { ...prev, qty: 2 } : prev,
+        );
         return;
       }
+      inFlightAddQty.current.set(id, 1);
       const t = setTimeout(() => {
         timers.delete(id);
-        void beginAddProduct(p, 1);
       }, PRODUCT_DOUBLE_TAP_MS);
       timers.set(id, t);
+      void beginAddProduct(p, 1);
     },
-    [beginAddProduct, customerId],
+    [beginAddProduct, cart, customerId],
   );
 
   /** Aplica % de desconto manual (modal). 0 remove. Respeita máx. e preço mínimo. */

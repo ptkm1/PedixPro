@@ -22,6 +22,7 @@ import { useConfirm } from "@/components/confirm";
 import {
   DIRECT_SALE_OPTION_LABEL,
   canOverrideOrderUnitPrice,
+  formatMoneyAmount,
   isPriceTableUsable,
   ORDER_SELLER_FILTER_DIRECT,
   pickDefaultPriceTableId,
@@ -900,7 +901,7 @@ export function CreateOrderSheet({ open, onOpenChange, onCreated }: Props) {
               {credit.check.overdueReceivables.slice(0, 5).map((r) => (
                 <li key={r.id}>
                   Boleto {r.nossoNumero ?? r.id.slice(0, 8)} — R${" "}
-                  {r.remaining.toFixed(2).replace(".", ",")} (venc.{" "}
+                  {formatMoneyAmount(r.remaining)} (venc.{" "}
                   {new Date(r.dueDate).toLocaleDateString("pt-BR")})
                 </li>
               ))}
@@ -912,7 +913,7 @@ export function CreateOrderSheet({ open, onOpenChange, onCreated }: Props) {
         <p className="mt-3 text-sm text-amber-800 dark:text-amber-300">
           Ao confirmar, o pedido ficará aguardando aprovação de crédito.
           {credit.check?.overdueAmount
-            ? ` Vencido: R$ ${credit.check.overdueAmount.toFixed(2).replace(".", ",")}.`
+            ? ` Vencido: R$ ${formatMoneyAmount(credit.check.overdueAmount)}.`
             : ""}
         </p>
       ) : null}
