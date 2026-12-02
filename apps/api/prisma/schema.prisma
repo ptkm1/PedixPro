@@ -302,6 +302,7 @@ enum AccessLevel {
 enum CommissionPayableCriterion {
   EMITTED
   INVOICED
+  DELIVERED
   SETTLED
 }
 
@@ -1606,6 +1607,14 @@ model Order {
   receivables    Receivable[]
   receipts       OrderReceipt[]
   commissionPayableLedger OrderCommissionPayableLedger?
+  /// Primeira confirmação/emissão. Não sobrescrever.
+  emittedAt      DateTime?
+  /// Primeira NF-e de saída autorizada. Não sobrescrever.
+  invoicedAt     DateTime?
+  /// Primeira entrega (etapa DELIVERED). Não sobrescrever.
+  deliveredAt    DateTime?
+  /// Primeira liquidação total. Não sobrescrever.
+  settledAt      DateTime?
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
@@ -1618,6 +1627,10 @@ model Order {
   @@index([organizationId, situationId])
   @@index([organizationId, establishmentId])
   @@index([organizationId, status, createdAt])
+  @@index([organizationId, emittedAt])
+  @@index([organizationId, invoicedAt])
+  @@index([organizationId, deliveredAt])
+  @@index([organizationId, settledAt])
   @@index([establishmentId])
   @@index([priceTableId])
 }

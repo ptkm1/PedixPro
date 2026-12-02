@@ -6855,7 +6855,7 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
     const auth = req.auth!;
     const body = z
       .object({
-        criterion: z.enum(["EMITTED", "INVOICED", "SETTLED"]),
+        criterion: z.enum(["EMITTED", "INVOICED", "DELIVERED", "SETTLED"]),
       })
       .safeParse(req.body);
     if (!body.success) return sendZodError(reply, body.error, req);
