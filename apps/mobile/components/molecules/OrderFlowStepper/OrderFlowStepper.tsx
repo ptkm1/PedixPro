@@ -26,6 +26,9 @@ export type OrderFlowStepperProps = {
   isStepLocked?: (id: OrderFlowStepId) => boolean;
 };
 
+const CIRCLE_ACTIVE = 30;
+const CIRCLE_IDLE = 24;
+
 /**
  * Stepper horizontal do fluxo de novo pedido (Cliente → Produtos → Revisão).
  * Visual dark/cyan Pedix; navegação fica a cargo do caller (ex.: goTab).
@@ -43,6 +46,8 @@ export function OrderFlowStepper({
   );
   const active = steps[activeIndex] ?? steps[0];
   const total = steps.length;
+  /** Trilha fixa = círculo ativo; conectores ficam na mesma centerline. */
+  const trackH = CIRCLE_ACTIVE;
 
   return (
     <View style={styles.wrap} accessibilityRole="tablist">
@@ -58,7 +63,7 @@ export function OrderFlowStepper({
           const done = index < activeIndex;
           const current = index === activeIndex;
           const locked = isStepLocked?.(step.id) ?? false;
-          const circleSize = current ? 30 : 24;
+          const circleSize = current ? CIRCLE_ACTIVE : CIRCLE_IDLE;
 
           const labelColor = current
             ? colors.primary
@@ -74,7 +79,7 @@ export function OrderFlowStepper({
 
           return (
             <View key={step.id} style={styles.stepCol}>
-              <View style={styles.nodeRow}>
+              <View style={[styles.nodeRow, { height: trackH }]}>
                 <View
                   style={[
                     styles.connector,
@@ -196,6 +201,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     width: "100%",
+    // altura fixa aplicada inline (= CIRCLE_ACTIVE) para centerline única
   },
   connector: {
     flex: 1,
