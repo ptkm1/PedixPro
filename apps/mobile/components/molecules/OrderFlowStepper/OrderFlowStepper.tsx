@@ -32,7 +32,8 @@ const LINE_H = 2;
 
 /**
  * Stepper horizontal do fluxo de novo pedido (Cliente → Produtos → Revisão).
- * Conectores = trilha única atrás dos nós (não metade por círculo).
+ * Uma linha contínua em Y fixo; círculos (caixa layout igual) por cima.
+ * O tamanho visual do ativo não move a trilha.
  */
 export function OrderFlowStepper({
   steps = DEFAULT_ORDER_FLOW_STEPS,
@@ -47,7 +48,8 @@ export function OrderFlowStepper({
   );
   const active = steps[activeIndex] ?? steps[0];
   const total = steps.length;
-  const segmentCount = Math.max(0, total - 1);
+  const progress =
+    total <= 1 ? 0 : Math.min(1, Math.max(0, activeIndex / (total - 1)));
 
   return (
     <View style={styles.wrap} accessibilityRole="tablist">
@@ -59,27 +61,29 @@ export function OrderFlowStepper({
       </Text>
 
       <View style={styles.stepsBlock}>
-        <View style={[styles.track, { height: CIRCLE_ACTIVE }]}>
-          {/* Trilha contínua no Y do centro dos círculos (altura fixa). */}
-          <View
-            pointerEvents="none"
-            style={[styles.lineRow, { height: LINE_H, top: (CIRCLE_ACTIVE - LINE_H) / 2 }]}
-          >
-            {/* Meia coluna até o centro do 1º nó */}
+        <View style={styles.track}>
+          {/* Trilha única centro→centro: cinza + progresso cyan (um View só). */}
+          <View pointerEvents="none" style={styles.lineLayer}>
             <View style={styles.lineHalfPad} />
-            {Array.from({ length: segmentCount }, (_, i) => (
+            <View
+              style={[
+                styles.lineTrack,
+                {
+                  flex: Math.max(1, total - 1),
+                  backgroundColor: colors.border,
+                },
+              ]}
+            >
               <View
-                key={`seg-${i}`}
                 style={[
-                  styles.lineSegment,
+                  styles.lineProgress,
                   {
-                    backgroundColor:
-                      i < activeIndex ? colors.primary : colors.border,
+                    backgroundColor: colors.primary,
+                    width: `${progress * 100}%`,
                   },
                 ]}
               />
-            ))}
-            {/* Meia coluna após o centro do último nó */}
+            </View>
             <View style={styles.lineHalfPad} />
           </View>
 
@@ -88,12 +92,13 @@ export function OrderFlowStepper({
               const done = index < activeIndex;
               const current = index === activeIndex;
               const locked = isStepLocked?.(step.id) ?? false;
-              const circleSize = current ? CIRCLE_ACTIVE : CIRCLE_IDLE;
+              const visualSize = current ? CIRCLE_ACTIVE : CIRCLE_IDLE;
               const numberColor =
                 done || current ? colors.primaryForeground : colors.textMuted;
 
               return (
                 <View key={step.id} style={styles.circleSlot}>
+                  {/* Caixa de layout sempre CIRCLE_ACTIVE — ativo só muda o desenho. */}
                   <Pressable
                     accessibilityRole="tab"
                     accessibilityState={{
@@ -103,40 +108,48 @@ export function OrderFlowStepper({
                     accessibilityLabel={`${step.label}, passo ${index + 1} de ${total}`}
                     onPress={() => onStepPress(step.id)}
                     hitSlop={8}
-                    style={[
-                      styles.circle,
-                      {
-                        width: circleSize,
-                        height: circleSize,
-                        borderRadius: circleSize / 2,
-                        backgroundColor:
-                          done || current ? colors.primary : colors.background,
-                        borderColor:
-                          done || current ? colors.primary : colors.textMuted,
-                        borderWidth: done || current ? 0 : 1.5,
-                        opacity: locked && !current && !done ? 0.55 : 1,
-                      },
-                    ]}
+                    style={styles.circleHit}
                   >
-                    {done ? (
-                      <Check
-                        size={14}
-                        color={colors.primaryForeground}
-                        strokeWidth={3}
-                      />
-                    ) : (
-                      <Text
-                        style={[
-                          styles.circleTxt,
-                          {
-                            color: numberColor,
-                            fontSize: current ? 14 : 12,
-                          },
-                        ]}
-                      >
-                        {index + 1}
-                      </Text>
-                    )}
+                    <View
+                      style={[
+                        styles.circleFace,
+                        {
+                          width: visualSize,
+                          height: visualSize,
+                          borderRadius: visualSize / 2,
+                          backgroundColor:
+                            done || current
+                              ? colors.primary
+                              : colors.background,
+                          borderColor:
+                            done || current
+                              ? colors.primary
+                              : colors.textMuted,
+                          borderWidth: done || current ? 0 : StyleSheet.hairlineWidth * 2,
+                          opacity: locked && !current && !done ? 0.55 : 1,
+                        },
+                      ]}
+                    >
+                      {done ? (
+                        <Check
+                          size={14}
+                          color={colors.primaryForeground}
+                          strokeWidth={3}
+                        />
+                      ) : (
+                        <Text
+                          style={[
+                            styles.circleTxt,
+                            {
+                              color: numberColor,
+                              fontSize: current ? 14 : 12,
+                            },
+                          ]}
+                        >
+                          {index + 1}
+                        </Text>
+                      )}
+                    </View>
                   </Pressable>
                 </View>
               );
@@ -196,31 +209,33 @@ const styles = StyleSheet.create({
   },
   track: {
     width: "100%",
+    height: CIRCLE_ACTIVE,
     position: "relative",
     justifyContent: "center",
   },
-  lineRow: {
-    position: "absolute",
-    left: 0,
-    right: 0,
+  lineLayer: {
+    ...StyleSheet.absoluteFillObject,
     flexDirection: "row",
     alignItems: "center",
     zIndex: 0,
   },
-  /** flex 0.5 = metade de uma coluna (até o centro do 1º/último círculo). */
   lineHalfPad: {
     flex: 0.5,
   },
-  /** flex 1 = uma coluna inteira = distância centro→centro. */
-  lineSegment: {
-    flex: 1,
+  lineTrack: {
+    height: LINE_H,
+    borderRadius: 1,
+    overflow: "hidden",
+    justifyContent: "flex-start",
+  },
+  lineProgress: {
     height: LINE_H,
     borderRadius: 1,
   },
   circlesRow: {
     flexDirection: "row",
     alignItems: "center",
-    height: "100%",
+    height: CIRCLE_ACTIVE,
     zIndex: 1,
   },
   circleSlot: {
@@ -228,7 +243,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  circle: {
+  circleHit: {
+    width: CIRCLE_ACTIVE,
+    height: CIRCLE_ACTIVE,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  circleFace: {
     alignItems: "center",
     justifyContent: "center",
   },
