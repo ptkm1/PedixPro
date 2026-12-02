@@ -39,7 +39,7 @@ export type ProductPickerSheetProps = {
 
 /**
  * Bottom sheet de catálogo para a etapa Produtos (busca + lista + concluir).
- * Visual Pedix dark/cyan; regras de qtd/estoque ficam no caller.
+ * Só deve ser montado quando `visible` — evita Modal/FlatList no mount da tela.
  */
 export function ProductPickerSheet({
   visible,
@@ -60,12 +60,18 @@ export function ProductPickerSheet({
 }: ProductPickerSheetProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
-  const sheetMaxH = Math.min(height * 0.88, 720);
+  const { height, width } = useWindowDimensions();
+  const sheetH = Math.min(height * 0.88, 720);
+  const tileW =
+    Number.isFinite(listTileWidth) && listTileWidth > 0
+      ? listTileWidth
+      : Math.max(280, width - 28);
+
+  if (!visible) return null;
 
   return (
     <Modal
-      visible={visible}
+      visible
       transparent
       animationType="slide"
       onRequestClose={onClose}
@@ -88,7 +94,7 @@ export function ProductPickerSheet({
             {
               backgroundColor: colors.card,
               borderColor: colors.border,
-              maxHeight: sheetMaxH,
+              height: sheetH,
               paddingBottom: Math.max(insets.bottom, 12),
             },
           ]}
@@ -121,11 +127,9 @@ export function ProductPickerSheet({
               },
             ]}
           >
-            <Search
-              size={18}
-              color={colors.iconMuted}
-              style={styles.searchIcon}
-            />
+            <View style={styles.searchIconWrap}>
+              <Search size={18} color={colors.iconMuted} strokeWidth={2.2} />
+            </View>
             <ThemedTextInput
               style={styles.searchInput}
               placeholder={CATALOG_SEARCH_PLACEHOLDER}
@@ -157,16 +161,16 @@ export function ProductPickerSheet({
               />
               {filterActive ? (
                 <View
-                  style={[styles.filterBadge, { backgroundColor: colors.primary }]}
+                  style={[
+                    styles.filterBadge,
+                    { backgroundColor: colors.primary },
+                  ]}
                 />
               ) : null}
             </Pressable>
             {onOpenBarcode ? (
               <Pressable
-                style={[
-                  styles.scanBtn,
-                  { backgroundColor: colors.primary },
-                ]}
+                style={[styles.scanBtn, { backgroundColor: colors.primary }]}
                 onPress={onOpenBarcode}
                 accessibilityLabel="Ler código de barras"
               >
@@ -194,7 +198,7 @@ export function ProductPickerSheet({
             renderItem={({ item: p }) => (
               <ProductCatalogTile
                 variant="list"
-                tileWidth={listTileWidth}
+                tileWidth={tileW}
                 product={p}
                 favorite={favoriteIds.has(p.id)}
                 onToggleFavorite={() => onToggleFavorite(p.id)}
@@ -236,7 +240,6 @@ const styles = StyleSheet.create({
     paddingTop: 8,
     paddingHorizontal: 14,
     gap: 10,
-    minHeight: 420,
   },
   handle: {
     alignSelf: "center",
@@ -267,10 +270,15 @@ const styles = StyleSheet.create({
     alignItems: "center",
     borderRadius: 12,
     borderWidth: 1,
-    paddingLeft: 10,
+    paddingLeft: 4,
     overflow: "hidden",
   },
-  searchIcon: { marginRight: 4 },
+  searchIconWrap: {
+    width: 36,
+    height: 44,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   searchInput: {
     flex: 1,
     borderWidth: 0,
@@ -297,7 +305,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  list: { flexGrow: 1, flexShrink: 1 },
+  list: { flex: 1 },
   listContent: { gap: 8, paddingBottom: 8, paddingTop: 4 },
   empty: {
     textAlign: "center",

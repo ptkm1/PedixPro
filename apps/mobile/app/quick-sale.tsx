@@ -778,23 +778,26 @@ export default function QuickSaleScreen() {
           }
         />
 
-        <ProductPickerSheet
-          visible={productPickerOpen && s.tab === "produtos"}
-          onClose={() => setProductPickerOpen(false)}
-          products={catalog.filteredProducts}
-          emptyMessage={s.emptyCatalogMessage}
-          productQuery={catalog.productQuery}
-          onProductQueryChange={catalog.setProductQuery}
-          filterActive={filterActive}
-          onOpenFilters={() => setFiltersOpen(true)}
-          onOpenBarcode={() => s.setBarcodeOpen(true)}
-          favoriteIds={catalog.favoriteIds}
-          onToggleFavorite={catalog.toggleFavorite}
-          qtyByProductId={s.cartQtyByProductId}
-          onAddPress={(p) => s.scheduleProductTap(p as SaleProduct)}
-          onQtyChange={(p, qty) => setProductQty(p as SaleProduct, qty)}
-          listTileWidth={layout.listTileW}
-        />
+        {/* Montar só quando aberto — Modal+FlatList no mount da tela crashava no device. */}
+        {productPickerOpen && s.tab === "produtos" ? (
+          <ProductPickerSheet
+            visible
+            onClose={() => setProductPickerOpen(false)}
+            products={catalog.filteredProducts}
+            emptyMessage={s.emptyCatalogMessage}
+            productQuery={catalog.productQuery}
+            onProductQueryChange={catalog.setProductQuery}
+            filterActive={filterActive}
+            onOpenFilters={() => setFiltersOpen(true)}
+            onOpenBarcode={() => s.setBarcodeOpen(true)}
+            favoriteIds={catalog.favoriteIds}
+            onToggleFavorite={catalog.toggleFavorite}
+            qtyByProductId={s.cartQtyByProductId}
+            onAddPress={(p) => s.scheduleProductTap(p as SaleProduct)}
+            onQtyChange={(p, qty) => setProductQty(p as SaleProduct, qty)}
+            listTileWidth={layout.listTileW}
+          />
+        ) : null}
 
         <DiscountSheet
           visible={!!liveDiscountLine}

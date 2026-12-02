@@ -1,6 +1,13 @@
 import { useTheme } from "@/lib/theme";
 import { Check } from "lucide-react-native";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useState } from "react";
+import {
+  LayoutChangeEvent,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 
 export type OrderFlowStepId = "clientes" | "produtos" | "finalizar";
 
@@ -32,8 +39,7 @@ const LINE_H = 2;
 
 /**
  * Stepper horizontal do fluxo de novo pedido (Cliente → Produtos → Revisão).
- * Uma linha contínua em Y fixo; círculos (caixa layout igual) por cima.
- * O tamanho visual do ativo não move a trilha.
+ * Linha contínua em Y fixo (largura numérica via onLayout); círculos overlay.
  */
 export function OrderFlowStepper({
   steps = DEFAULT_ORDER_FLOW_STEPS,
@@ -42,18 +48,31 @@ export function OrderFlowStepper({
   isStepLocked,
 }: OrderFlowStepperProps) {
   const { colors } = useTheme();
+  const [trackW, setTrackW] = useState(0);
   const activeIndex = Math.max(
     0,
     steps.findIndex((s) => s.id === activeId),
   );
   const active = steps[activeIndex] ?? steps[0];
-  const total = steps.length;
+  const total = Math.max(1, steps.length);
   const progress =
     total <= 1 ? 0 : Math.min(1, Math.max(0, activeIndex / (total - 1)));
 
+  // Centro do 1º → centro do último = (n-1)/n da largura total.
+  const lineSpan = trackW > 0 ? trackW * ((total - 1) / total) : 0;
+  const lineLeft = trackW > 0 ? trackW / (total * 2) : 0;
+  const progressW = lineSpan * progress;
+
+  const onTrackLayout = (e: LayoutChangeEvent) => {
+    const w = e.nativeEvent.layout.width;
+    if (Number.isFinite(w) && w > 0 && Math.abs(w - trackW) > 0.5) {
+      setTrackW(w);
+    }
+  };
+
   return (
-    <View style={styles.wrap} accessibilityRole="tablist">
-      <Text style={styles.headerLine} accessibilityRole="header">
+    <View style={styles.wrap}>
+      <Text style={styles.headerLine}>
         <Text style={{ color: colors.primary, fontWeight: "700" }}>
           {activeIndex + 1} de {total}
         </Text>
@@ -61,31 +80,32 @@ export function OrderFlowStepper({
       </Text>
 
       <View style={styles.stepsBlock}>
-        <View style={styles.track}>
-          {/* Trilha única centro→centro: cinza + progresso cyan (um View só). */}
-          <View pointerEvents="none" style={styles.lineLayer}>
-            <View style={styles.lineHalfPad} />
+        <View style={styles.track} onLayout={onTrackLayout}>
+          {trackW > 0 ? (
             <View
+              pointerEvents="none"
               style={[
                 styles.lineTrack,
                 {
-                  flex: Math.max(1, total - 1),
+                  left: lineLeft,
+                  width: lineSpan,
                   backgroundColor: colors.border,
                 },
               ]}
             >
-              <View
-                style={[
-                  styles.lineProgress,
-                  {
-                    backgroundColor: colors.primary,
-                    width: `${progress * 100}%`,
-                  },
-                ]}
-              />
+              {progressW > 0 ? (
+                <View
+                  style={[
+                    styles.lineProgress,
+                    {
+                      width: progressW,
+                      backgroundColor: colors.primary,
+                    },
+                  ]}
+                />
+              ) : null}
             </View>
-            <View style={styles.lineHalfPad} />
-          </View>
+          ) : null}
 
           <View style={styles.circlesRow}>
             {steps.map((step, index) => {
@@ -98,9 +118,8 @@ export function OrderFlowStepper({
 
               return (
                 <View key={step.id} style={styles.circleSlot}>
-                  {/* Caixa de layout sempre CIRCLE_ACTIVE — ativo só muda o desenho. */}
                   <Pressable
-                    accessibilityRole="tab"
+                    accessibilityRole="button"
                     accessibilityState={{
                       selected: current,
                       disabled: locked,
@@ -125,7 +144,7 @@ export function OrderFlowStepper({
                             done || current
                               ? colors.primary
                               : colors.textMuted,
-                          borderWidth: done || current ? 0 : StyleSheet.hairlineWidth * 2,
+                          borderWidth: done || current ? 0 : 1.5,
                           opacity: locked && !current && !done ? 0.55 : 1,
                         },
                       ]}
@@ -175,7 +194,7 @@ export function OrderFlowStepper({
                   styles.stepLabel,
                   {
                     color: labelColor,
-                    fontWeight: current ? "700" : done ? "600" : "500",
+                    fontWeight: current || done ? "700" : "600",
                     opacity: locked && !current && !done ? 0.55 : 1,
                   },
                 ]}
@@ -213,20 +232,13 @@ const styles = StyleSheet.create({
     position: "relative",
     justifyContent: "center",
   },
-  lineLayer: {
-    ...StyleSheet.absoluteFillObject,
-    flexDirection: "row",
-    alignItems: "center",
-    zIndex: 0,
-  },
-  lineHalfPad: {
-    flex: 0.5,
-  },
   lineTrack: {
+    position: "absolute",
+    top: (CIRCLE_ACTIVE - LINE_H) / 2,
     height: LINE_H,
     borderRadius: 1,
     overflow: "hidden",
-    justifyContent: "flex-start",
+    zIndex: 0,
   },
   lineProgress: {
     height: LINE_H,
