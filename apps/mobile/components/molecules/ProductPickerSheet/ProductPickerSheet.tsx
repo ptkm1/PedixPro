@@ -7,6 +7,7 @@ import { CATALOG_SEARCH_PLACEHOLDER } from "@/lib/catalog-search";
 import { useTheme } from "@/lib/theme";
 import { ScanBarcode, Search, SlidersHorizontal, X } from "lucide-react-native";
 import {
+  ActivityIndicator,
   FlatList,
   KeyboardAvoidingView,
   Modal,
@@ -19,9 +20,25 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+export type ProductPickerChoice = {
+  title: string;
+  subtitle: string;
+  loading?: boolean;
+  rows: {
+    id: string;
+    title: string;
+    detail?: string | null;
+    trailing: string;
+  }[];
+  onSelect: (id: string) => void;
+  onBack: () => void;
+};
+
 export type ProductPickerSheetProps = {
   visible: boolean;
   onClose: () => void;
+  /** Escolha extra (ex.: tabela de preço) desenhada dentro deste sheet, sem outro Modal. */
+  choice?: ProductPickerChoice | null;
   products: CatalogTileProduct[];
   emptyMessage: string;
   productQuery: string;
@@ -44,6 +61,7 @@ export type ProductPickerSheetProps = {
 export function ProductPickerSheet({
   visible,
   onClose,
+  choice,
   products,
   emptyMessage,
   productQuery,
@@ -60,12 +78,14 @@ export function ProductPickerSheet({
 }: ProductPickerSheetProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const { height, width } = useWindowDimensions();
-  const sheetH = Math.min(height * 0.88, 720);
-  const tileW =
+  const { width } = useWindowDimensions();
+  const innerW = Math.max(280, width - 28);
+  const tileW = Math.min(
     Number.isFinite(listTileWidth) && listTileWidth > 0
       ? listTileWidth
-      : Math.max(280, width - 28);
+      : innerW,
+    innerW,
+  );
 
   if (!visible) return null;
 
@@ -84,9 +104,7 @@ export function ProductPickerSheet({
           style={styles.backdrop}
           onPress={onClose}
           accessibilityLabel="Fechar seleção de produtos"
-        >
-          <View style={styles.backdropFill} />
-        </Pressable>
+        />
 
         <View
           style={[
@@ -94,7 +112,6 @@ export function ProductPickerSheet({
             {
               backgroundColor: colors.card,
               borderColor: colors.border,
-              height: sheetH,
               paddingBottom: Math.max(insets.bottom, 12),
             },
           ]}
@@ -103,7 +120,7 @@ export function ProductPickerSheet({
 
           <View style={styles.headerRow}>
             <Text style={[styles.title, { color: colors.text }]}>
-              Selecionar produto
+              {choice ? choice.title : "Selecionar produto"}
             </Text>
             <Pressable
               onPress={onClose}
@@ -118,6 +135,13 @@ export function ProductPickerSheet({
             </Pressable>
           </View>
 
+          {choice ? (
+            <Text style={[styles.choiceSubtitle, { color: colors.textMuted }]} numberOfLines={2}>
+              {choice.subtitle}
+            </Text>
+          ) : null}
+
+          {choice ? null : (
           <View
             style={[
               styles.searchRow,
@@ -182,42 +206,91 @@ export function ProductPickerSheet({
               </Pressable>
             ) : null}
           </View>
+          )}
 
-          <FlatList
-            data={products}
-            keyExtractor={(item) => item.id}
-            style={styles.list}
-            contentContainerStyle={styles.listContent}
-            keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="on-drag"
-            ListEmptyComponent={
-              <Text style={[styles.empty, { color: colors.textMuted }]}>
-                {emptyMessage}
-              </Text>
-            }
-            renderItem={({ item: p }) => (
-              <ProductCatalogTile
-                variant="list"
-                tileWidth={tileW}
-                product={p}
-                favorite={favoriteIds.has(p.id)}
-                onToggleFavorite={() => onToggleFavorite(p.id)}
-                onAddPress={() => onAddPress(p)}
-                onQtyChange={(qty) => onQtyChange(p, qty)}
-                qtyInCart={qtyByProductId[p.id]}
-              />
-            )}
-          />
+          {choice ? (
+            <FlatList
+              data={choice.loading ? [] : choice.rows}
+              keyExtractor={(item) => item.id}
+              style={styles.list}
+              contentContainerStyle={styles.listContent}
+              keyboardShouldPersistTaps="handled"
+              ListEmptyComponent={
+                choice.loading ? (
+                  <View style={styles.choiceLoading}>
+                    <ActivityIndicator color={colors.primary} />
+                    <Text style={[styles.empty, { color: colors.textMuted }]}>
+                      Carregando tabelas…
+                    </Text>
+                  </View>
+                ) : (
+                  <Text style={[styles.empty, { color: colors.textMuted }]}>
+                    Nenhuma opção disponível.
+                  </Text>
+                )
+              }
+              renderItem={({ item }) => (
+                <Pressable
+                  style={[styles.choiceRow, { borderColor: colors.border }]}
+                  onPress={() => choice.onSelect(item.id)}
+                  accessibilityRole="button"
+                  accessibilityLabel={item.title}
+                >
+                  <View style={styles.choiceCopy}>
+                    <Text style={[styles.choiceTitle, { color: colors.text }]}>
+                      {item.title}
+                    </Text>
+                    {item.detail ? (
+                      <Text style={[styles.choiceDetail, { color: colors.primary }]}>
+                        {item.detail}
+                      </Text>
+                    ) : null}
+                  </View>
+                  <Text style={[styles.choiceTrailing, { color: colors.success }]}>
+                    {item.trailing}
+                  </Text>
+                </Pressable>
+              )}
+            />
+          ) : (
+            <FlatList
+              data={products}
+              keyExtractor={(item) => item.id}
+              style={styles.list}
+              contentContainerStyle={styles.listContent}
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
+              ListEmptyComponent={
+                <Text style={[styles.empty, { color: colors.textMuted }]}>
+                  {emptyMessage}
+                </Text>
+              }
+              renderItem={({ item: p }) => (
+                <ProductCatalogTile
+                  variant="list"
+                  tileWidth={tileW}
+                  product={p}
+                  favorite={favoriteIds.has(p.id)}
+                  onToggleFavorite={() => onToggleFavorite(p.id)}
+                  onAddPress={() => onAddPress(p)}
+                  onQtyChange={(qty) => onQtyChange(p, qty)}
+                  qtyInCart={qtyByProductId[p.id]}
+                />
+              )}
+            />
+          )}
 
           <Pressable
             style={[styles.confirmBtn, { backgroundColor: colors.primary }]}
-            onPress={onClose}
-            accessibilityLabel="Concluir seleção de produtos"
+            onPress={choice ? choice.onBack : onClose}
+            accessibilityLabel={
+              choice ? "Voltar aos produtos" : "Concluir seleção de produtos"
+            }
           >
             <Text
               style={[styles.confirmTxt, { color: colors.primaryForeground }]}
             >
-              Concluir
+              {choice ? "Voltar aos produtos" : "Concluir"}
             </Text>
           </Pressable>
         </View>
@@ -227,19 +300,21 @@ export function ProductPickerSheet({
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, justifyContent: "flex-end" },
-  backdrop: { ...StyleSheet.absoluteFillObject },
-  backdropFill: {
-    flex: 1,
+  flex: { flex: 1 },
+  backdrop: {
+    flex: 12,
     backgroundColor: "rgba(0,0,0,0.55)",
   },
   sheet: {
+    flex: 88,
+    minHeight: 0,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     borderTopWidth: 1,
     paddingTop: 8,
     paddingHorizontal: 14,
     gap: 10,
+    overflow: "hidden",
   },
   handle: {
     alignSelf: "center",
@@ -322,4 +397,27 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: "800",
   },
+  choiceSubtitle: {
+    fontSize: 13,
+    fontWeight: "600",
+    paddingHorizontal: 2,
+  },
+  choiceLoading: {
+    alignItems: "center",
+    gap: 12,
+    paddingTop: 28,
+  },
+  choiceRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+  },
+  choiceCopy: { flex: 1, gap: 2 },
+  choiceTitle: { fontSize: 15, fontWeight: "700" },
+  choiceDetail: { fontSize: 12, fontWeight: "700" },
+  choiceTrailing: { fontSize: 15, fontWeight: "800" },
 });

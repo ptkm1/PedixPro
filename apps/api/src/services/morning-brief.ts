@@ -1,3 +1,4 @@
+import { formatMoneyAmount } from "@pedidos/shared";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../db.js";
 import { decToNum } from "../util/money.js";
@@ -34,7 +35,7 @@ function roundMoney(n: number): number {
 }
 
 function fmtMoney(n: number): string {
-  return n.toFixed(2).replace(".", ",");
+  return formatMoneyAmount(n);
 }
 
 /** YYYY-MM-DD no fuso America/Sao_Paulo. */

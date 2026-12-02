@@ -20,8 +20,11 @@ import {
     ChevronUp,
     ClipboardCheck,
     Package,
+    Percent,
+    Search,
     ShoppingCart,
     Trash2,
+    X,
 } from "lucide-react-native";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -532,57 +535,86 @@ export default function QuickSaleScreen() {
         <View style={styles.cartSection}>
           {s.cartLines.map((line) => (
             <View key={line.productId} style={styles.cartRow}>
-              <View style={styles.cartMain}>
+              <View style={styles.cartHead}>
                 <Text style={styles.cartName} numberOfLines={2}>
                   {line.name}
                 </Text>
-                <Text style={styles.cartMeta}>
-                  Unit. R$ {fmtMoney(line.effectiveUnitPrice)}
-                  {line.discountPercent > 0
-                    ? ` · −${line.discountPercent}%`
-                    : ""}
-                  {` · Sub R$ ${fmtMoney(s.cartLineTotal(line))}`}
+                <Text style={styles.cartLineTotal}>
+                  R$ {fmtMoney(s.cartLineTotal(line))}
                 </Text>
-                <View style={styles.produtosLineActions}>
-                  <QuantityStepper
-                    value={line.qty}
-                    min={0}
-                    max={qtyMaxForLine(line)}
-                    onChange={(qty) =>
-                      s.setCartQty(s.cartProductStub(line), qty)
+              </View>
+              <Text style={styles.cartMeta}>
+                Unit. R$ {fmtMoney(line.effectiveUnitPrice)}
+                {line.discountPercent > 0
+                  ? ` · −${line.discountPercent}%`
+                  : ""}
+              </Text>
+              <View style={styles.produtosLineActions}>
+                <QuantityStepper
+                  compact
+                  value={line.qty}
+                  min={0}
+                  max={qtyMaxForLine(line)}
+                  onChange={(qty) =>
+                    s.setCartQty(s.cartProductStub(line), qty)
+                  }
+                />
+                <View style={styles.cartActionSpacer} />
+                <Pressable
+                  style={[
+                    styles.discBtn,
+                    line.discountPercent > 0 && styles.discBtnOn,
+                    line.maxSellerDiscountPercent <= 0 && styles.discBtnDis,
+                  ]}
+                  disabled={line.maxSellerDiscountPercent <= 0}
+                  onPress={() => setDiscountLine(line)}
+                  accessibilityLabel={
+                    line.maxSellerDiscountPercent <= 0
+                      ? `${line.name} sem desconto permitido`
+                      : line.discountPercent > 0
+                        ? `Alterar desconto de ${line.name}, ${line.discountPercent}%`
+                        : `Aplicar desconto em ${line.name}`
+                  }
+                >
+                  <Percent
+                    size={14}
+                    color={
+                      line.discountPercent > 0
+                        ? colors.primaryForeground
+                        : colors.warning
                     }
+                    strokeWidth={2.6}
                   />
-                  <Pressable
+                  <Text
                     style={[
-                      styles.discBtn,
-                      line.maxSellerDiscountPercent <= 0 && styles.discBtnDis,
+                      styles.discBtnTxt,
+                      line.discountPercent > 0 && styles.discBtnTxtOn,
                     ]}
-                    disabled={line.maxSellerDiscountPercent <= 0}
-                    onPress={() => setDiscountLine(line)}
                   >
-                    <Text style={styles.discBtnTxt}>
-                      {line.maxSellerDiscountPercent <= 0
-                        ? "Sem desc."
-                        : line.discountPercent > 0
-                          ? `Desc. ${line.discountPercent}%`
-                          : "Desconto"}
-                    </Text>
-                  </Pressable>
-                  <Pressable
-                    hitSlop={8}
-                    onPress={() => s.setCartQty(s.cartProductStub(line), 0)}
-                    accessibilityLabel={`Remover ${line.name}`}
-                    style={styles.iconBtn}
-                  >
-                    <Trash2 size={18} color={colors.danger} strokeWidth={2.2} />
-                  </Pressable>
-                </View>
+                    {line.maxSellerDiscountPercent <= 0
+                      ? "Sem desconto"
+                      : line.discountPercent > 0
+                        ? `Desconto ${line.discountPercent}%`
+                        : "Aplicar desconto"}
+                  </Text>
+                </Pressable>
+                <Pressable
+                  hitSlop={8}
+                  onPress={() => s.setCartQty(s.cartProductStub(line), 0)}
+                  accessibilityLabel={`Remover ${line.name}`}
+                  style={styles.iconBtn}
+                >
+                  <Trash2 size={18} color={colors.danger} strokeWidth={2.2} />
+                </Pressable>
               </View>
             </View>
           ))}
-          <Text style={styles.cartTotal}>
-            Total R$ {fmtMoney(s.cartTotal)}
-          </Text>
+          <View style={styles.cartTotalRow}>
+            <Text style={styles.cartTotalLabel}>Total</Text>
+            <Text style={styles.cartTotal}>
+              R$ {fmtMoney(s.cartTotal)}
+            </Text>
+          </View>
         </View>
       ) : (
         <Text style={styles.produtosEmptyHint}>
@@ -776,6 +808,30 @@ export default function QuickSaleScreen() {
           onUnitPriceChange={(line, unitPrice) =>
             s.setLineUnitPrice(line.productId, unitPrice)
           }
+          overlay={
+            cartExpanded && liveDiscountLine ? (
+              <DiscountSheet
+                embedded
+                visible
+                productName={liveDiscountLine.name}
+                unitPrice={liveDiscountLine.effectiveUnitPrice}
+                currentPercent={liveDiscountLine.discountPercent}
+                maxPercent={liveDiscountLine.maxSellerDiscountPercent}
+                onCancel={() => setDiscountLine(null)}
+                onRemove={() => {
+                  s.applyLineDiscount(liveDiscountLine.productId, 0);
+                  setDiscountLine(null);
+                }}
+                onApply={(pct) => {
+                  const ok = s.applyLineDiscount(
+                    liveDiscountLine.productId,
+                    pct,
+                  );
+                  if (ok) setDiscountLine(null);
+                }}
+              />
+            ) : null
+          }
         />
 
         {/* Montar só quando aberto — Modal+FlatList no mount da tela crashava no device. */}
@@ -795,12 +851,34 @@ export default function QuickSaleScreen() {
             qtyByProductId={s.cartQtyByProductId}
             onAddPress={(p) => s.scheduleProductTap(p as SaleProduct)}
             onQtyChange={(p, qty) => setProductQty(p as SaleProduct, qty)}
+            choice={
+              s.priceTablePicker
+                ? {
+                    title: "Tabela de preço",
+                    subtitle: s.priceTablePicker.product.name,
+                    loading: s.priceTablePicker.loading,
+                    rows: s.priceTablePicker.options.map((item) => ({
+                      id: item.priceTableId,
+                      title: item.name,
+                      detail: item.promotionLabel,
+                      trailing: `R$ ${fmtMoney(item.effectiveUnitPrice)}`,
+                    })),
+                    onSelect: (id) => {
+                      const item = s.priceTablePicker?.options.find(
+                        (option) => option.priceTableId === id,
+                      );
+                      if (item) s.confirmPriceTableOption(item);
+                    },
+                    onBack: s.closePriceTablePicker,
+                  }
+                : null
+            }
             listTileWidth={layout.listTileW}
           />
         ) : null}
 
         <DiscountSheet
-          visible={!!liveDiscountLine}
+          visible={!!liveDiscountLine && !cartExpanded}
           productName={liveDiscountLine?.name ?? ""}
           unitPrice={liveDiscountLine?.effectiveUnitPrice ?? 0}
           currentPercent={liveDiscountLine?.discountPercent ?? 0}
@@ -940,7 +1018,7 @@ export default function QuickSaleScreen() {
         ) : null}
 
         <Modal
-          visible={Boolean(s.priceTablePicker)}
+          visible={Boolean(s.priceTablePicker) && !productPickerOpen}
           animationType="slide"
           presentationStyle="pageSheet"
           onRequestClose={() => s.closePriceTablePicker()}

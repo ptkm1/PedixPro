@@ -1,3 +1,4 @@
+import { formatMoneyAmount } from "@pedidos/shared";
 import type {
   CreditPolicy,
   CreditTitleStatus,
@@ -168,7 +169,7 @@ export async function computeCreditViolations(input: {
         : "";
     violations.push({
       code: "OVERDUE_TITLES",
-      message: `Há ${overdueCount} título(s) vencido(s) em aberto (total vencido R$ ${overdueAmount.toFixed(2).replace(".", ",")})${boletoHint}.`,
+      message: `Há ${overdueCount} título(s) vencido(s) em aberto (total vencido R$ ${formatMoneyAmount(overdueAmount)})${boletoHint}.`,
     });
   }
 
@@ -181,7 +182,7 @@ export async function computeCreditViolations(input: {
     if (openBalance > creditLimit + EPS) {
       violations.push({
         code: "LIMIT_OVERDRAWN_CURRENT",
-        message: `Limite já estourado (limite R$ ${creditLimit.toFixed(2).replace(".", ",")} · em aberto R$ ${openBalance.toFixed(2).replace(".", ",")}).`,
+        message: `Limite já estourado (limite R$ ${formatMoneyAmount(creditLimit)} · em aberto R$ ${formatMoneyAmount(openBalance)}).`,
       });
     }
     if (
@@ -191,7 +192,7 @@ export async function computeCreditViolations(input: {
     ) {
       violations.push({
         code: "LIMIT_EXCEEDED_WITH_ORDER",
-        message: `Pedido ultrapassa o limite (limite R$ ${creditLimit.toFixed(2).replace(".", ",")} · em aberto R$ ${openBalance.toFixed(2).replace(".", ",")} · pedido R$ ${previewOrderTotal.toFixed(2).replace(".", ",")}).`,
+        message: `Pedido ultrapassa o limite (limite R$ ${formatMoneyAmount(creditLimit)} · em aberto R$ ${formatMoneyAmount(openBalance)} · pedido R$ ${formatMoneyAmount(previewOrderTotal)}).`,
       });
     }
   }

@@ -2,8 +2,8 @@ import { QuantityStepper } from "@/components/molecules/QuantityStepper";
 import { fmtMoney } from "@/components/atoms/formatMoney";
 import { useTheme } from "@/lib/theme";
 import type { CartLine } from "@/lib/sale/types";
-import { Trash2 } from "lucide-react-native";
-import { useEffect, useState } from "react";
+import { Trash2, X } from "lucide-react-native";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   KeyboardAvoidingView,
   Modal,
@@ -33,6 +33,8 @@ export type CartBottomSheetProps = {
   onRemoveLine: (line: CartLine) => void;
   canOverrideUnitPrice?: boolean;
   onUnitPriceChange?: (line: CartLine, unitPrice: number) => void;
+  /** Conteúdo por cima do sheet, no mesmo Modal (ex.: desconto). */
+  overlay?: ReactNode;
 };
 
 function formatUnitDraft(n: number): string {
@@ -106,6 +108,7 @@ export function CartBottomSheet({
   onRemoveLine,
   canOverrideUnitPrice,
   onUnitPriceChange,
+  overlay,
 }: CartBottomSheetProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -155,6 +158,18 @@ export function CartBottomSheet({
             <Text style={[styles.total, { color: colors.success }]}>
               R$ {fmtMoney(cartTotal)}
             </Text>
+            <Pressable
+              onPress={onClose}
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel="Fechar"
+              style={[
+                styles.closeBtn,
+                { backgroundColor: colors.surfaceMuted },
+              ]}
+            >
+              <X size={18} color={colors.textSecondary} strokeWidth={2.4} />
+            </Pressable>
           </View>
 
           <ScrollView
@@ -259,6 +274,7 @@ export function CartBottomSheet({
             </Text>
           </Pressable>
         </View>
+        {overlay}
       </KeyboardAvoidingView>
     </Modal>
   );
@@ -292,6 +308,13 @@ const styles = StyleSheet.create({
   },
   title: { fontSize: 16, fontWeight: "800", flex: 1 },
   total: { fontSize: 15, fontWeight: "800" },
+  closeBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   list: { flexGrow: 0 },
   listContent: { paddingBottom: 4 },
   row: {

@@ -6,6 +6,7 @@ import { DateTimePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
+import { formatMoneyAmount } from "@pedidos/shared";
 import { apiFetch } from "../lib/api";
 
 export type PromotionDto = {
@@ -53,8 +54,8 @@ function scopeLabel(scope: PromotionDto["scope"]): string {
 
 function formatValue(kind: PromotionDto["kind"], value: number): string {
   if (kind === "PERCENT_OFF") return `${value}%`;
-  if (kind === "FIXED_AMOUNT_OFF") return `− R$ ${value.toFixed(2)}`;
-  return `R$ ${value.toFixed(2)}`;
+  if (kind === "FIXED_AMOUNT_OFF") return `− R$ ${formatMoneyAmount(value)}`;
+  return `R$ ${formatMoneyAmount(value)}`;
 }
 
 function localDatetimeToIso(v: string): string | undefined {
