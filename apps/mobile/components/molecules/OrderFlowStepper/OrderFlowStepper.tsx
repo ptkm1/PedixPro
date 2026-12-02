@@ -28,10 +28,11 @@ export type OrderFlowStepperProps = {
 
 const CIRCLE_ACTIVE = 30;
 const CIRCLE_IDLE = 24;
+const LINE_H = 2;
 
 /**
  * Stepper horizontal do fluxo de novo pedido (Cliente → Produtos → Revisão).
- * Visual dark/cyan Pedix; navegação fica a cargo do caller (ex.: goTab).
+ * Conectores = trilha única atrás dos nós (não metade por círculo).
  */
 export function OrderFlowStepper({
   steps = DEFAULT_ORDER_FLOW_STEPS,
@@ -46,8 +47,7 @@ export function OrderFlowStepper({
   );
   const active = steps[activeIndex] ?? steps[0];
   const total = steps.length;
-  /** Trilha fixa = círculo ativo; conectores ficam na mesma centerline. */
-  const trackH = CIRCLE_ACTIVE;
+  const segmentCount = Math.max(0, total - 1);
 
   return (
     <View style={styles.wrap} accessibilityRole="tablist">
@@ -58,103 +58,106 @@ export function OrderFlowStepper({
         <Text style={{ color: colors.text }}> · {active.title}</Text>
       </Text>
 
-      <View style={styles.row}>
-        {steps.map((step, index) => {
-          const done = index < activeIndex;
-          const current = index === activeIndex;
-          const locked = isStepLocked?.(step.id) ?? false;
-          const circleSize = current ? CIRCLE_ACTIVE : CIRCLE_IDLE;
+      <View style={styles.stepsBlock}>
+        <View style={[styles.track, { height: CIRCLE_ACTIVE }]}>
+          {/* Trilha contínua no Y do centro dos círculos (altura fixa). */}
+          <View
+            pointerEvents="none"
+            style={[styles.lineRow, { height: LINE_H, top: (CIRCLE_ACTIVE - LINE_H) / 2 }]}
+          >
+            {/* Meia coluna até o centro do 1º nó */}
+            <View style={styles.lineHalfPad} />
+            {Array.from({ length: segmentCount }, (_, i) => (
+              <View
+                key={`seg-${i}`}
+                style={[
+                  styles.lineSegment,
+                  {
+                    backgroundColor:
+                      i < activeIndex ? colors.primary : colors.border,
+                  },
+                ]}
+              />
+            ))}
+            {/* Meia coluna após o centro do último nó */}
+            <View style={styles.lineHalfPad} />
+          </View>
 
-          const labelColor = current
-            ? colors.primary
-            : done
-              ? colors.text
-              : colors.textMuted;
-          const numberColor =
-            done || current ? colors.primaryForeground : colors.textMuted;
+          <View style={styles.circlesRow}>
+            {steps.map((step, index) => {
+              const done = index < activeIndex;
+              const current = index === activeIndex;
+              const locked = isStepLocked?.(step.id) ?? false;
+              const circleSize = current ? CIRCLE_ACTIVE : CIRCLE_IDLE;
+              const numberColor =
+                done || current ? colors.primaryForeground : colors.textMuted;
 
-          // Metades da linha: segmento i→i+1 fica cyan só se o passo i já foi concluído.
-          const leftCyan = index > 0 && index - 1 < activeIndex;
-          const rightCyan = index < activeIndex;
+              return (
+                <View key={step.id} style={styles.circleSlot}>
+                  <Pressable
+                    accessibilityRole="tab"
+                    accessibilityState={{
+                      selected: current,
+                      disabled: locked,
+                    }}
+                    accessibilityLabel={`${step.label}, passo ${index + 1} de ${total}`}
+                    onPress={() => onStepPress(step.id)}
+                    hitSlop={8}
+                    style={[
+                      styles.circle,
+                      {
+                        width: circleSize,
+                        height: circleSize,
+                        borderRadius: circleSize / 2,
+                        backgroundColor:
+                          done || current ? colors.primary : colors.background,
+                        borderColor:
+                          done || current ? colors.primary : colors.textMuted,
+                        borderWidth: done || current ? 0 : 1.5,
+                        opacity: locked && !current && !done ? 0.55 : 1,
+                      },
+                    ]}
+                  >
+                    {done ? (
+                      <Check
+                        size={14}
+                        color={colors.primaryForeground}
+                        strokeWidth={3}
+                      />
+                    ) : (
+                      <Text
+                        style={[
+                          styles.circleTxt,
+                          {
+                            color: numberColor,
+                            fontSize: current ? 14 : 12,
+                          },
+                        ]}
+                      >
+                        {index + 1}
+                      </Text>
+                    )}
+                  </Pressable>
+                </View>
+              );
+            })}
+          </View>
+        </View>
 
-          return (
-            <View key={step.id} style={styles.stepCol}>
-              <View style={[styles.nodeRow, { height: trackH }]}>
-                <View
-                  style={[
-                    styles.connector,
-                    {
-                      backgroundColor:
-                        index === 0
-                          ? "transparent"
-                          : leftCyan
-                            ? colors.primary
-                            : colors.border,
-                    },
-                  ]}
-                />
+        <View style={styles.labelsRow}>
+          {steps.map((step, index) => {
+            const done = index < activeIndex;
+            const current = index === activeIndex;
+            const locked = isStepLocked?.(step.id) ?? false;
+            const labelColor = current
+              ? colors.primary
+              : done
+                ? colors.text
+                : colors.textMuted;
 
-                <Pressable
-                  accessibilityRole="tab"
-                  accessibilityState={{
-                    selected: current,
-                    disabled: locked,
-                  }}
-                  accessibilityLabel={`${step.label}, passo ${index + 1} de ${total}`}
-                  onPress={() => onStepPress(step.id)}
-                  hitSlop={8}
-                  style={[
-                    styles.circle,
-                    {
-                      width: circleSize,
-                      height: circleSize,
-                      borderRadius: circleSize / 2,
-                      backgroundColor:
-                        done || current ? colors.primary : colors.background,
-                      borderColor:
-                        done || current ? colors.primary : colors.textMuted,
-                      borderWidth: done || current ? 0 : 1.5,
-                      opacity: locked && !current && !done ? 0.55 : 1,
-                    },
-                  ]}
-                >
-                  {done ? (
-                    <Check
-                      size={14}
-                      color={colors.primaryForeground}
-                      strokeWidth={3}
-                    />
-                  ) : (
-                    <Text
-                      style={[
-                        styles.circleTxt,
-                        {
-                          color: numberColor,
-                          fontSize: current ? 14 : 12,
-                        },
-                      ]}
-                    >
-                      {index + 1}
-                    </Text>
-                  )}
-                </Pressable>
-
-                <View
-                  style={[
-                    styles.connector,
-                    {
-                      backgroundColor:
-                        index === total - 1
-                          ? "transparent"
-                          : rightCyan
-                            ? colors.primary
-                            : colors.border,
-                    },
-                  ]}
-                />
-              </View>
-
+            return (
               <Text
+                key={`${step.id}-label`}
                 style={[
                   styles.stepLabel,
                   {
@@ -167,9 +170,9 @@ export function OrderFlowStepper({
               >
                 {step.label}
               </Text>
-            </View>
-          );
-        })}
+            );
+          })}
+        </View>
       </View>
     </View>
   );
@@ -188,35 +191,56 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     letterSpacing: 0.2,
   },
-  row: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-  },
-  stepCol: {
-    flex: 1,
-    alignItems: "center",
+  stepsBlock: {
     gap: 8,
   },
-  nodeRow: {
+  track: {
+    width: "100%",
+    position: "relative",
+    justifyContent: "center",
+  },
+  lineRow: {
+    position: "absolute",
+    left: 0,
+    right: 0,
     flexDirection: "row",
     alignItems: "center",
-    width: "100%",
-    // altura fixa aplicada inline (= CIRCLE_ACTIVE) para centerline única
+    zIndex: 0,
   },
-  connector: {
+  /** flex 0.5 = metade de uma coluna (até o centro do 1º/último círculo). */
+  lineHalfPad: {
+    flex: 0.5,
+  },
+  /** flex 1 = uma coluna inteira = distância centro→centro. */
+  lineSegment: {
     flex: 1,
-    height: 2,
+    height: LINE_H,
     borderRadius: 1,
+  },
+  circlesRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    height: "100%",
+    zIndex: 1,
+  },
+  circleSlot: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
   },
   circle: {
     alignItems: "center",
     justifyContent: "center",
-    flexShrink: 0,
   },
   circleTxt: {
     fontWeight: "800",
   },
+  labelsRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+  },
   stepLabel: {
+    flex: 1,
     fontSize: 13,
     textAlign: "center",
   },
