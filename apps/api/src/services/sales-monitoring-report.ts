@@ -1,6 +1,7 @@
 import type { OrderOperation, Prisma } from "@prisma/client";
 import { prisma } from "../db.js";
 import { decToNum } from "../util/money.js";
+import { resolveOrderItemUnitCost } from "../util/order-item-cost.js";
 import {
   applyOrderSellerFilter,
   sellerLabelOrDirect,
@@ -10,10 +11,18 @@ function roundMoney(n: number): number {
   return Math.round(n * 100) / 100;
 }
 
-function historicalUnitCost(unitCost: unknown | null): number | null {
-  if (unitCost == null) return null;
-  const n = decToNum(unitCost);
-  return Number.isFinite(n) ? n : null;
+/** Snapshot da venda se for > 0; senão custo do cadastro (pedidos antigos sem carimbo). */
+function monitoringUnitCost(item: {
+  unitCost?: unknown | null;
+  product?: { costPrice?: unknown | null } | null;
+}): number | null {
+  const snap =
+    item.unitCost != null ? decToNum(item.unitCost) : Number.NaN;
+  if (Number.isFinite(snap) && snap > 0) return snap;
+  return resolveOrderItemUnitCost({
+    unitCost: null,
+    product: item.product,
+  });
 }
 
 function parseOptionalDate(raw: string | undefined): Date | null {
@@ -202,6 +211,7 @@ const orderSelect = {
       commissionAmount: true,
       product: {
         select: {
+          costPrice: true,
           supplierId: true,
           supplier: { select: { tradeName: true, legalName: true } },
         },
@@ -279,7 +289,7 @@ export async function buildSalesMonitoring(params: {
       })
       .map((item) => {
         const lineGross = roundMoney(decToNum(item.unitPrice) * item.quantity);
-        const unitCost = historicalUnitCost(item.unitCost);
+        const unitCost = monitoringUnitCost(item);
         if (unitCost == null) linesMissingCost += 1;
         return {
           item,

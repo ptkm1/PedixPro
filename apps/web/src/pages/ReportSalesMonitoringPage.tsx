@@ -3,7 +3,7 @@ import {
   formatCnpjShort,
   useActiveEstablishment,
 } from "@/auth/EstablishmentContext";
-import { ReportBreadcrumb, ReportField } from "@/components/reports/ReportFormKit";
+import { ReportBreadcrumb } from "@/components/reports/ReportFormKit";
 import { FloatingWindow } from "@/components/reports/FloatingWindow";
 import { fmtMoney } from "@/components/reports/ReportDataKit";
 import { AppSelect } from "@/components/ui/app-select";
@@ -35,7 +35,7 @@ import { cn } from "@/lib/utils";
 import { ORDER_SELLER_FILTER_DIRECT, canRead } from "@pedidos/shared";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight, Search, Users } from "lucide-react";
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useMemo, useState, type ReactNode } from "react";
 
 type TabId = "sellers" | "suppliers" | "products";
 type SortKey =
@@ -182,6 +182,25 @@ function SortHead(props: {
   );
 }
 
+function FilterField({
+  label,
+  className,
+  children,
+}: {
+  label: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <label className={cn("flex min-w-0 flex-col gap-1", className)}>
+      <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+        {label}
+      </span>
+      <div className="min-w-0">{children}</div>
+    </label>
+  );
+}
+
 function MoneyCell({ n }: { n: number | undefined }) {
   if (n == null) return <TableCell className="px-2 py-1.5 text-right">—</TableCell>;
   return (
@@ -196,13 +215,31 @@ function MoneyCell({ n }: { n: number | undefined }) {
   );
 }
 
+export function SalesMonitoringHost({
+  open,
+  onClose,
+}: {
+  open: boolean;
+  onClose: () => void;
+}) {
+  const [portalEl, setPortalEl] = useState<HTMLDivElement | null>(null);
+  return (
+    <FloatingWindow
+      open={open}
+      title="Monitoramento de vendas"
+      onClose={onClose}
+      contentRef={setPortalEl}
+    >
+      {open ? <MonitoringBody portalContainer={portalEl} /> : null}
+    </FloatingWindow>
+  );
+}
+
 export function ReportSalesMonitoringPage() {
   const { user } = useAuth();
   const canReports = Boolean(
     user && canRead(user.role, "reports", user.permissions),
   );
-  const [open, setOpen] = useState(true);
-  const [portalEl, setPortalEl] = useState<HTMLDivElement | null>(null);
 
   if (!canReports) {
     return (
@@ -223,21 +260,10 @@ export function ReportSalesMonitoringPage() {
           Monitoramento de vendas
         </h1>
         <p className="max-w-2xl text-sm text-muted-foreground">
-          Consulte resultados comerciais e financeiros em uma janela flutuante,
-          sem ocupar a tela inteira.
+          A consulta abre em uma janela flutuante e continua visível se você
+          mudar de tela. Feche pelo X da janela.
         </p>
       </div>
-      <Button type="button" onClick={() => setOpen(true)}>
-        Abrir monitoramento
-      </Button>
-      <FloatingWindow
-        open={open}
-        title="Monitoramento de vendas"
-        onClose={() => setOpen(false)}
-        contentRef={setPortalEl}
-      >
-        <MonitoringBody portalContainer={portalEl} />
-      </FloatingWindow>
     </div>
   );
 }
@@ -376,16 +402,24 @@ function MonitoringBody({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden p-3">
-      <div className="shrink-0 space-y-2 rounded-lg border border-border bg-card p-3">
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-          <ReportField label="Período" className="sm:grid-cols-1">
-            <div className="flex items-center gap-1">
-              <DatePicker value={from} onChange={setFrom} />
-              <span className="text-xs text-muted-foreground">a</span>
-              <DatePicker value={to} onChange={setTo} />
+      <div className="relative z-10 shrink-0 space-y-2 rounded-lg border border-border bg-card p-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+          <FilterField label="Período" className="sm:col-span-2">
+            <div className="flex min-w-0 items-center gap-1">
+              <DatePicker
+                value={from}
+                onChange={setFrom}
+                className="min-w-0 flex-1 px-2"
+              />
+              <span className="shrink-0 text-xs text-muted-foreground">a</span>
+              <DatePicker
+                value={to}
+                onChange={setTo}
+                className="min-w-0 flex-1 px-2"
+              />
             </div>
-          </ReportField>
-          <ReportField label="Vendedor" className="sm:grid-cols-1">
+          </FilterField>
+          <FilterField label="Vendedor">
             <AppSelect
               value={sellerId}
               onValueChange={setSellerId}
@@ -401,8 +435,8 @@ function MonitoringBody({
                 })),
               ]}
             />
-          </ReportField>
-          <ReportField label="Fornecedor" className="sm:grid-cols-1">
+          </FilterField>
+          <FilterField label="Fornecedor">
             <AppSelect
               value={supplierId}
               onValueChange={setSupplierId}
@@ -412,16 +446,16 @@ function MonitoringBody({
                 label: s.tradeName || s.legalName,
               }))}
             />
-          </ReportField>
-          <ReportField label="Operação" className="sm:grid-cols-1">
+          </FilterField>
+          <FilterField label="Operação">
             <AppSelect
               value={operation}
               onValueChange={setOperation}
               emptyLabel="Todas"
               options={[{ value: "SALE", label: "Venda" }]}
             />
-          </ReportField>
-          <ReportField label="Equipe" className="sm:grid-cols-1">
+          </FilterField>
+          <FilterField label="Equipe">
             <AppSelect
               value={teamId}
               onValueChange={setTeamId}
@@ -431,21 +465,21 @@ function MonitoringBody({
                 label: t.name,
               }))}
             />
-          </ReportField>
-          <ReportField label="Empresa / CNPJ" className="sm:grid-cols-1">
+          </FilterField>
+          <FilterField label="Empresa / CNPJ">
             <Popover>
               <PopoverTrigger asChild>
                 <Button
                   type="button"
                   variant="outline"
-                  className="h-9 w-full justify-between font-normal"
+                  className="h-9 w-full min-w-0 justify-between font-normal"
                 >
                   <span className="truncate">{estLabel}</span>
-                  <ChevronDown className="size-4 opacity-60" />
+                  <ChevronDown className="size-4 shrink-0 opacity-60" />
                 </Button>
               </PopoverTrigger>
               <PopoverContent
-                className="w-72 p-2"
+                className="z-[100] w-72 p-2"
                 container={portalContainer}
               >
                 <label className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-accent">
@@ -479,15 +513,15 @@ function MonitoringBody({
                 })}
               </PopoverContent>
             </Popover>
-          </ReportField>
+          </FilterField>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2">
           {periodError ? (
             <p className="text-xs text-destructive">{periodError}</p>
           ) : (
             <p className="text-xs text-muted-foreground">
-              Combine os filtros e consulte. O custo usa o valor gravado no item
-              da venda.
+              Combine os filtros e consulte. A margem usa o custo da venda
+              (ou o cadastro, se o item antigo não tiver custo gravado).
             </p>
           )}
           <div className="flex gap-2">

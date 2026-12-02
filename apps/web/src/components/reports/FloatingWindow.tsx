@@ -14,12 +14,12 @@ type Edge = "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";
 
 type Box = { x: number; y: number; w: number; h: number };
 
-const MIN_W = 640;
-const MIN_H = 420;
+const MIN_W = 880;
+const MIN_H = 480;
 
 function defaultBox(): Box {
-  const w = Math.min(1120, Math.max(MIN_W, window.innerWidth * 0.88));
-  const h = Math.min(780, Math.max(MIN_H, window.innerHeight * 0.82));
+  const w = Math.min(1280, Math.max(MIN_W, window.innerWidth * 0.92));
+  const h = Math.min(860, Math.max(MIN_H, window.innerHeight * 0.88));
   return {
     x: Math.max(12, (window.innerWidth - w) / 2),
     y: Math.max(12, (window.innerHeight - h) / 2),
