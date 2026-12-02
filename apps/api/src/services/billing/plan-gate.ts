@@ -59,6 +59,7 @@ export function adminPathToPlanFeature(routePath: string): PlanFeature | null {
     p === "/reports/margin" ||
     p === "/reports/financial-result" ||
     p === "/reports/financial-result.pdf" ||
+    p === "/reports/sales-monitoring" ||
     p === "/reports/stock-health" ||
     p === "/reports/credit-aging" ||
     p === "/reports/fiscal-outbound-summary" ||

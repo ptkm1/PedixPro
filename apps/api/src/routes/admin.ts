@@ -122,6 +122,7 @@ import {
     buildFinancialResultPdf,
     type FinancialPeriodGroup,
 } from "../services/financial-result-report.js";
+import { buildSalesMonitoring } from "../services/sales-monitoring-report.js";
 import {
     buildCommissionPayableReport,
     getCommissionPayableSettings,
@@ -7336,6 +7337,58 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
         'attachment; filename="resultado-financeiro.pdf"',
       )
       .send(pdf);
+  });
+
+  app.get("/reports/sales-monitoring", async (req, reply) => {
+    const auth = req.auth!;
+    if (isTeamLeaderAuth(auth)) {
+      return reply.status(403).send({
+        error: "Monitoramento de vendas disponível apenas para admin/gestor",
+      });
+    }
+    const includeProfit = await canReadEffectiveForUser(
+      auth.organizationId,
+      auth.sub,
+      auth.role,
+      "reports_profit_percent",
+    );
+    const q = z
+      .object({
+        from: z.string().optional(),
+        to: z.string().optional(),
+        sellerId: z.string().optional(),
+        supplierId: z.string().optional(),
+        teamId: z.string().optional(),
+        operation: z.enum(["SALE"]).optional(),
+        establishmentIds: z.string().optional(),
+      })
+      .safeParse(req.query);
+    let sellerIds: string[] | undefined;
+    if (auth.role === "MANAGER") {
+      const sellers = await prisma.seller.findMany({
+        where: sellerScopeWhere(auth),
+        select: { id: true },
+      });
+      sellerIds = sellers.map((s) => s.id);
+    }
+    const establishmentIds = q.success
+      ? q.data.establishmentIds
+          ?.split(",")
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : undefined;
+    return buildSalesMonitoring({
+      organizationId: auth.organizationId,
+      from: q.success ? q.data.from : undefined,
+      to: q.success ? q.data.to : undefined,
+      sellerId: q.success ? q.data.sellerId : undefined,
+      sellerIds,
+      supplierId: q.success ? q.data.supplierId : undefined,
+      teamId: q.success ? q.data.teamId : undefined,
+      operation: q.success ? q.data.operation : undefined,
+      establishmentIds,
+      includeProfit,
+    });
   });
 
   app.get("/reports/commission-statement", async (req, reply) => {

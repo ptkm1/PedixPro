@@ -88,6 +88,7 @@ import {
   ReportSellerRankingPage,
 } from "./pages/ReportSalesCatalogPages";
 import { ReportFinancialResultPage } from "./pages/ReportFinancialResultPage";
+import { ReportSalesMonitoringPage } from "./pages/ReportSalesMonitoringPage";
 import { ReportsHubPage } from "./pages/ReportsHubPage";
 import { ReportsPage } from "./pages/ReportsPage";
 import { ReportStockPage } from "./pages/ReportStockPage";
@@ -494,6 +495,10 @@ function AppRoutes() {
             <Route
               path="relatorios/estoque/contagem"
               element={<ReportStockCountPage />}
+            />
+            <Route
+              path="relatorios/vendas/monitoramento"
+              element={<ReportSalesMonitoringPage />}
             />
             <Route
               path="relatorios/vendas/resumo"

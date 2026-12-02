@@ -48,6 +48,13 @@ const CATEGORIES: ReportCategory[] = [
     icon: BarChart3,
     items: [
       {
+        to: "/relatorios/vendas/monitoramento",
+        title: "Monitoramento de vendas",
+        description:
+          "Janela flutuante com filtros, abas e resultado financeiro da operação.",
+        planFeature: "reports_advanced",
+      },
+      {
         to: "/relatorios/vendas/resumo",
         title: "Resumo de vendas",
         description: "Totais, ticket médio e ranking no período.",
