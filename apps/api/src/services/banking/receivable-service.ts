@@ -6,6 +6,7 @@ import type {
   ReceivableStatus,
 } from "@prisma/client";
 import { prisma } from "../../db.js";
+import { stampOrderSettledIfComplete } from "../order-lifecycle-dates.js";
 import { decToNum } from "../../util/money.js";
 import type { CreateBoletoInput } from "./banking-provider.js";
 import { BankingProviderError } from "./banking-provider.js";
@@ -347,7 +348,7 @@ export async function applyReceivableStatusUpdate(input: {
         ? row.paidAt
         : null;
 
-  return prisma.receivable.update({
+  const updated = await prisma.receivable.update({
     where: { id: row.id },
     data: {
       status,
@@ -357,6 +358,10 @@ export async function applyReceivableStatusUpdate(input: {
       lastSyncedAt: new Date(),
     },
   });
+  if (updated.orderId && (status === "PAID" || status === "PARTIALLY_PAID")) {
+    await stampOrderSettledIfComplete(updated.orderId);
+  }
+  return updated;
 }
 
 /** Consulta API do banco e atualiza o recebível local (fallback ao webhook). */
@@ -415,6 +420,10 @@ export async function syncReceivable(
     where: { id: row.bankConnectionId },
     data: { lastSyncAt: new Date(), lastError: null },
   });
+
+  if (updated.orderId && remote.status === "PAID") {
+    await stampOrderSettledIfComplete(updated.orderId);
+  }
 
   return updated;
 }

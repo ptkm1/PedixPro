@@ -1,5 +1,6 @@
 import type { Establishment } from "@prisma/client";
 import { prisma } from "../db.js";
+import { stampOrderInvoicedAt } from "./order-lifecycle-dates.js";
 import { loadEstablishmentCertificate } from "../fiscal/certificate-store.js";
 import {
   getPrimaryEstablishment,
@@ -644,7 +645,7 @@ export async function transmitOutboundInvoice(
     };
 
     if (sefaz.ok) {
-      return tx.fiscalInvoice.update({
+      const authorized = await tx.fiscalInvoice.update({
         where: { id: invoice.id },
         data: {
           ...common,
@@ -655,6 +656,10 @@ export async function transmitOutboundInvoice(
         },
         include: { items: true, order: true },
       });
+      if (authorized.orderId) {
+        await stampOrderInvoicedAt(authorized.orderId, issuedAt, tx);
+      }
+      return authorized;
     }
 
     if (sefaz.pending) {
@@ -1028,6 +1033,12 @@ export async function consultOutboundInvoiceSituation(
           xmlAuthorized: invoice.xmlAuthorized ?? invoice.xmlSigned,
         },
       });
+      if (invoice.orderId) {
+        await stampOrderInvoicedAt(
+          invoice.orderId,
+          invoice.issuedAt ?? new Date(),
+        );
+      }
     }
   } else if (
     sefaz.ok &&

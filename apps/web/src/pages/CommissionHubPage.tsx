@@ -35,7 +35,7 @@ const CARDS: Array<{
   },
 ];
 
-type Criterion = "EMITTED" | "INVOICED" | "SETTLED";
+type Criterion = "EMITTED" | "INVOICED" | "DELIVERED" | "SETTLED";
 
 type CommissionSettings = {
   criterion: Criterion;
