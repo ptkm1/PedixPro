@@ -7,9 +7,9 @@ import {
     type ScrollViewProps,
 } from "react-native";
 import { useTheme } from "@/lib/theme";
+import { MOBILE_TAB_SCROLL_BOTTOM } from "./tabBarMetrics";
 
-/** Espaço extra para tab bar + FAB global. */
-export const MOBILE_TAB_SCROLL_BOTTOM = 100;
+export { MOBILE_TAB_SCROLL_BOTTOM };
 
 type Props = {
   children: ReactNode;

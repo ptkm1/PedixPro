@@ -388,13 +388,13 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   confirmBtn: {
-    height: 52,
+    paddingVertical: 10,
     borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
   },
   confirmTxt: {
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: "800",
   },
   choiceSubtitle: {

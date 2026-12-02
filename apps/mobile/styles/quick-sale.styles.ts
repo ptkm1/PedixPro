@@ -328,13 +328,13 @@ export function createQuickSaleStyles(c: AppColors) {
     },
     finalBtn: {
       backgroundColor: c.primary,
-      paddingVertical: 15,
+      paddingVertical: 10,
       borderRadius: 12,
       alignItems: "center",
     },
     finalBtnDis: { opacity: 0.45 },
     finalInner: { flexDirection: "row", alignItems: "center", gap: 10 },
-    finalTxt: { color: c.primaryForeground, fontWeight: "800", fontSize: 17 },
+    finalTxt: { color: c.primaryForeground, fontWeight: "800", fontSize: 14 },
     tabBar: {
       flexDirection: "row",
       borderBottomWidth: 1,

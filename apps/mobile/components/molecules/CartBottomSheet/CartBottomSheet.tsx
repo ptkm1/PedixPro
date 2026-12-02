@@ -357,8 +357,8 @@ const styles = StyleSheet.create({
   finalBtn: {
     marginTop: 4,
     borderRadius: 12,
-    paddingVertical: 15,
+    paddingVertical: 10,
     alignItems: "center",
   },
-  finalTxt: { color: "#fff", fontWeight: "800", fontSize: 16 },
+  finalTxt: { color: "#fff", fontWeight: "800", fontSize: 14 },
 });

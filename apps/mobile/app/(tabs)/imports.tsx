@@ -33,7 +33,7 @@ export default function ImportsScreen() {
   return (
     <SafeScreen variant="tab">
       <MobileHeader title="Importar CSV" subtitle="Admin" showBack />
-      <MobileScreen contentContainerStyle={{ gap: 16, paddingBottom: 32 }}>
+      <MobileScreen contentContainerStyle={{ gap: 16 }}>
         <ThemedText variant="bodySm" muted>
           Qualquer CSV de concorrente: mapeie as colunas, valide e importe só as
           linhas válidas. Salve o mapa como receita para reutilizar.

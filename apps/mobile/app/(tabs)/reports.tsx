@@ -53,7 +53,7 @@ export default function ReportsScreen() {
   return (
     <SafeScreen variant="tab">
       <MobileHeader title="Relatórios" subtitle={s.scopeLabel} showBack />
-      <MobileScreen contentContainerStyle={{ gap: 16, paddingBottom: 32 }}>
+      <MobileScreen contentContainerStyle={{ gap: 16 }}>
         <ThemedText variant="bodySm" muted>
           Gere PDFs das suas vendas confirmadas e compartilhe pelo celular.
         </ThemedText>
