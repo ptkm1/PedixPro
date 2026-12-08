@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/table";
 import { useScrollToFirstError } from "@/hooks/useScrollToFirstError";
 import { apiFetch } from "@/lib/api";
+import { formatMoneyAmount } from "@pedidos/shared";
 import { cn } from "@/lib/utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
@@ -45,7 +46,7 @@ function ruleLabel(t: PriceTableRow): string {
   const val =
     t.adjustmentMode === "PERCENT"
       ? `${t.adjustmentValue}%`
-      : `R$ ${t.adjustmentValue.toFixed(2).replace(".", ",")}`;
+      : `R$ ${formatMoneyAmount(t.adjustmentValue)}`;
   return `${sign} ${val}`;
 }
 

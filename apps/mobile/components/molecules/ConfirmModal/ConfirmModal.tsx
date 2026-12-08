@@ -82,71 +82,73 @@ export function ConfirmModal({
           accessibilityRole="button"
         />
         <ThemedCard style={styles.card} padded>
-          <View style={styles.header}>
-            <View
-              style={[styles.iconWrap, { backgroundColor: iconBg }]}
-              accessibilityElementsHidden
-              importantForAccessibility="no-hide-descendants"
-            >
-              <Icon color={iconColor} size={22} strokeWidth={2.2} />
-            </View>
-            <View style={styles.copy}>
-              <ThemedText variant="titleSm" style={styles.title}>
-                {title}
-              </ThemedText>
-              {description ? (
-                <ThemedText variant="bodySm" muted style={styles.description}>
-                  {description}
+          <View style={styles.stack}>
+            <View style={styles.header}>
+              <View
+                style={[styles.iconWrap, { backgroundColor: iconBg }]}
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+              >
+                <Icon color={iconColor} size={22} strokeWidth={2.2} />
+              </View>
+              <View style={styles.copy}>
+                <ThemedText variant="titleSm" style={styles.title}>
+                  {title}
                 </ThemedText>
-              ) : null}
+                {description ? (
+                  <ThemedText variant="bodySm" muted style={styles.description}>
+                    {description}
+                  </ThemedText>
+                ) : null}
+              </View>
             </View>
-          </View>
 
-          {mode === "choose" ? (
-            <View style={styles.chooseList}>
-              {(options ?? []).map((opt) => (
-                <ThemedButton
-                  key={opt.id}
-                  variant={
-                    opt.tone === "destructive" || opt.tone === "danger"
-                      ? "destructive"
-                      : "outline"
-                  }
-                  disabled={opt.disabled}
-                  onPress={() => onChoose(opt.id)}
-                  accessibilityState={{ disabled: Boolean(opt.disabled) }}
-                >
-                  {opt.label}
-                </ThemedButton>
-              ))}
-              <ThemedButton variant="ghost" onPress={onCancel}>
-                {cancelLabel}
-              </ThemedButton>
-            </View>
-          ) : (
-            <View style={styles.actions}>
-              {mode === "confirm" ? (
-                <ThemedButton
-                  variant="outline"
-                  style={styles.actionBtn}
-                  onPress={onCancel}
-                >
+            {mode === "choose" ? (
+              <View style={styles.chooseList}>
+                {(options ?? []).map((opt) => (
+                  <ThemedButton
+                    key={opt.id}
+                    variant={
+                      opt.tone === "destructive" || opt.tone === "danger"
+                        ? "destructive"
+                        : "outline"
+                    }
+                    disabled={opt.disabled}
+                    onPress={() => onChoose(opt.id)}
+                    accessibilityState={{ disabled: Boolean(opt.disabled) }}
+                  >
+                    {opt.label}
+                  </ThemedButton>
+                ))}
+                <ThemedButton variant="ghost" onPress={onCancel}>
                   {cancelLabel}
                 </ThemedButton>
-              ) : null}
-              <ThemedButton
-                variant={
-                  tone === "destructive" || tone === "danger"
-                    ? "destructive"
-                    : "primary"
-                }
-                style={styles.actionBtn}
-                onPress={onConfirm}
-              >
-                {confirmLabel}
-              </ThemedButton>
-            </View>
-          )}
+              </View>
+            ) : (
+              <View style={styles.actions}>
+                {mode === "confirm" ? (
+                  <ThemedButton
+                    variant="outline"
+                    style={styles.actionBtn}
+                    onPress={onCancel}
+                  >
+                    {cancelLabel}
+                  </ThemedButton>
+                ) : null}
+                <ThemedButton
+                  variant={
+                    tone === "destructive" || tone === "danger"
+                      ? "destructive"
+                      : "primary"
+                  }
+                  style={styles.actionBtn}
+                  onPress={onConfirm}
+                >
+                  {confirmLabel}
+                </ThemedButton>
+              </View>
+            )}
+          </View>
         </ThemedCard>
       </View>
     </Modal>
@@ -158,15 +160,17 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: "center",
     padding: 24,
-    backgroundColor: "rgba(15,23,42,0.45)",
+    backgroundColor: "rgba(15,23,42,0.72)",
   },
   card: {
     zIndex: 1,
-    gap: 16,
     borderRadius: radiiPx["2xl"],
     maxWidth: 420,
     width: "100%",
     alignSelf: "center",
+  },
+  stack: {
+    gap: 20,
   },
   header: {
     flexDirection: "row",
@@ -187,9 +191,12 @@ const styles = StyleSheet.create({
   },
   title: {
     fontWeight: "700",
+    fontSize: 16,
+    lineHeight: 21,
   },
   description: {
-    lineHeight: 20,
+    fontSize: 13,
+    lineHeight: 18,
   },
   actions: {
     flexDirection: "row",

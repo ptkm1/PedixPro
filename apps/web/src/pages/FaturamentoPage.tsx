@@ -16,6 +16,7 @@ import type {
 } from "@pedidos/shared";
 import {
   FISCAL_INVOICE_STATUS_LABELS,
+  formatMoneyAmount,
   nfeTpEmisLabel,
 } from "@pedidos/shared";
 import {
@@ -975,7 +976,7 @@ export function FaturamentoPage() {
                             {o.seller?.user.name ?? "VENDA DIRETA"}
                           </td>
                           <td className="px-4 py-3">
-                            R$ {Number(o.totalAmount).toFixed(2)}
+                            R$ {formatMoneyAmount(Number(o.totalAmount))}
                           </td>
                           <td className="px-4 py-3">
                             {o.fiscalStatus === "NONE"
@@ -1184,7 +1185,7 @@ export function FaturamentoPage() {
                             </div>
                           </td>
                           <td className="px-4 py-3">
-                            R$ {Number(inv.totalAmount).toFixed(2)}
+                            R$ {formatMoneyAmount(Number(inv.totalAmount))}
                           </td>
                           <td className="px-4 py-3 font-mono text-xs">
                             {inv.accessKey?.slice(0, 12) ?? "—"}…
@@ -1835,7 +1836,7 @@ export function FaturamentoPage() {
                         {inv.series}/{inv.number}
                       </td>
                       <td className="px-4 py-3">
-                        R$ {Number(inv.totalAmount).toFixed(2)}
+                        R$ {formatMoneyAmount(Number(inv.totalAmount))}
                       </td>
                       <td className="px-4 py-3">
                         {inv.stockApplied ? "Aplicado" : "Não"}

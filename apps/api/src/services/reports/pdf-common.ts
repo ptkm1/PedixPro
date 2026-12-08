@@ -1,3 +1,4 @@
+import { formatMoneyAmount } from "@pedidos/shared";
 import PDFDocument from "pdfkit";
 import { decToNum } from "../../util/money.js";
 
@@ -21,7 +22,7 @@ export const COLORS = {
 } as const;
 
 export function money(n: number): string {
-  return `R$ ${n.toFixed(2).replace(".", ",")}`;
+  return `R$ ${formatMoneyAmount(n)}`;
 }
 
 /** Abrevia nomes longos nos PDFs (ex.: "Bruno Vendedor" → "Bruno V."). */

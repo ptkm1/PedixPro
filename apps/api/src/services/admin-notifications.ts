@@ -1,3 +1,4 @@
+import { formatMoneyAmount } from "@pedidos/shared";
 import { prisma } from "../db.js";
 import { decToNum } from "../util/money.js";
 import {
@@ -43,7 +44,7 @@ async function notifyAdminsCreditPendingEmail(params: {
 
   const html = `
 <!DOCTYPE html><html><body style="font-family:system-ui,sans-serif;line-height:1.5;color:#1e293b">
-  <p><strong>${escapeHtml(seller)}</strong> · ${escapeHtml(cust)} · <strong>R$ ${escapeHtml(total.toFixed(2))}</strong></p>
+  <p><strong>${escapeHtml(seller)}</strong> · ${escapeHtml(cust)} · <strong>R$ ${escapeHtml(formatMoneyAmount(total))}</strong></p>
   <p>Aprove ou recuse em <strong>Liberação de Pedidos</strong> no painel admin.</p>
   ${detailLink}
 </body></html>`.trim();
@@ -85,7 +86,7 @@ export async function notifyAdminsCreditPending(params: {
   const cust = params.order.customer?.name ?? "Cliente sem nome";
   const seller = sellerDisplayName(params.order);
   const title = "Pedido aguardando liberação";
-  const body = `${seller} · ${cust} · R$ ${total.toFixed(2)} — libere em Liberação de Pedidos.`;
+  const body = `${seller} · ${cust} · R$ ${formatMoneyAmount(total)} — libere em Liberação de Pedidos.`;
 
   await notifyUsers({
     userIds,
@@ -135,7 +136,7 @@ export async function notifyCreditResolved(params: {
   await notifyUsers({
     userIds,
     title: approved ? "Pedido liberado" : "Pedido rejeitado na liberação",
-    body: `${seller} · ${cust} · R$ ${total.toFixed(2)}`,
+    body: `${seller} · ${cust} · R$ ${formatMoneyAmount(total)}`,
     type: "CREDIT_RESOLVED",
     data: {
       orderId: params.order.id,
@@ -185,7 +186,7 @@ export async function notifySaleConfirmed(params: {
   await notifyUsers({
     userIds,
     title: "Nova venda confirmada",
-    body: `${seller} · ${cust} · R$ ${total.toFixed(2)}`,
+    body: `${seller} · ${cust} · R$ ${formatMoneyAmount(total)}`,
     type: "SALE_CONFIRMED",
     data: {
       orderId: params.order.id,
@@ -255,7 +256,7 @@ export async function notifySellerGoalUpdated(params: {
   await notifyUsers({
     userIds: params.userIds,
     title: "Meta atualizada",
-    body: `${label} · ${period} · R$ ${params.targetAmount.toFixed(2)}`,
+    body: `${label} · ${period} · R$ ${formatMoneyAmount(params.targetAmount)}`,
     type: "GOAL_UPDATED",
     data: {
       ...(params.sellerId ? { sellerId: params.sellerId } : {}),

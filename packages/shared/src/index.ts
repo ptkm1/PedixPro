@@ -244,6 +244,7 @@ export {
   discountExceedsMinMessage,
   filterUsableTables,
   formatBrl,
+  formatMoneyAmount,
   formatPriceOriginLabel,
   isPriceTableUsable,
   isWithinDateWindow,

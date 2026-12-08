@@ -58,6 +58,13 @@ export const SELLER_ORG_SETTINGS_KEY = [
 ] as const;
 export const SELLER_PRICE_TABLES_KEY = ["seller", "price-tables"] as const;
 
+export function sellerProductPriceOptionsKey(
+  customerId: string,
+  productId: string,
+) {
+  return ["seller", "product-price-options", customerId, productId] as const;
+}
+
 const STALE_MS = 10 * 60 * 1000;
 
 export const sellerOfflineStaleTime = STALE_MS;

@@ -49,11 +49,14 @@ export function useProductCatalogTileStyles(
         },
         favBtn: {
           position: "absolute",
-          top: variant === "list" ? 10 : 6,
-          right: variant === "list" ? 10 : 6,
+          top: variant === "list" ? 8 : 6,
+          right: variant === "list" ? 8 : 6,
           zIndex: 2,
-          padding: 6,
-          borderRadius: 20,
+          width: 32,
+          height: 32,
+          alignItems: "center",
+          justifyContent: "center",
+          borderRadius: 16,
           backgroundColor: colors.background,
         },
         mainTap: {

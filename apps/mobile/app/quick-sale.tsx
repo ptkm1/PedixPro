@@ -6,21 +6,24 @@ import {
 import { AppToast } from "@/components/molecules/AppToast";
 import { CartBottomSheet } from "@/components/molecules/CartBottomSheet";
 import { CatalogFiltersModal } from "@/components/molecules/CatalogFiltersModal";
-import { CatalogViewModeToggle } from "@/components/molecules/CatalogViewModeToggle";
 import { DiscountSheet } from "@/components/molecules/DiscountSheet";
 import { DeliveryRecipientCard } from "@/components/molecules/DeliveryRecipientCard";
+import { OrderFlowStepper } from "@/components/molecules/OrderFlowStepper";
 import { OrderSummaryPanel } from "@/components/molecules/OrderSummaryPanel";
-import { CATALOG_SEARCH_PLACEHOLDER } from "@/lib/catalog-search";
-import type { CartLine, QuickSaleTab } from "@/lib/sale/types";
+import { ProductPickerSheet } from "@/components/molecules/ProductPickerSheet";
+import { QuantityStepper } from "@/components/molecules/QuantityStepper";
+import type { CartLine } from "@/lib/sale/types";
 import { formatCustomerCode } from "@pedidos/shared";
 import {
     ChevronDown,
+    ChevronRight,
     ChevronUp,
     ClipboardCheck,
-    ScanBarcode,
+    Package,
+    Percent,
     Search,
     ShoppingCart,
-    SlidersHorizontal,
+    Trash2,
     X,
 } from "lucide-react-native";
 import { useEffect, useMemo, useState } from "react";
@@ -35,33 +38,22 @@ import {
     View,
 } from "react-native";
 import { BarcodeScannerModal } from "../components/BarcodeScannerModal";
-import {
-    CollapsibleCatalogSection,
-    ProductCatalogTile,
-} from "../components/ProductCatalogViews";
 import { ThemedTextInput } from "../components/atoms/ThemedTextInput";
 import { fmtMoney } from "../components/atoms/formatMoney";
 import { useQuickSaleScreen } from "../hooks/screens/useQuickSaleScreen";
-import { useCatalogViewMode } from "../hooks/useCatalogViewMode";
 import { useThemedStyles } from "../hooks/useThemedStyles";
 import type { SaleProduct } from "../lib/sale/types";
 import { useTheme } from "../lib/theme";
 import { createQuickSaleStyles } from "@/styles/quick-sale.styles";
 
-const TABS: { id: QuickSaleTab; label: string }[] = [
-  { id: "clientes", label: "Clientes" },
-  { id: "produtos", label: "Produtos" },
-  { id: "finalizar", label: "Finalizar" },
-];
-
 export default function QuickSaleScreen() {
   const styles = useThemedStyles(createQuickSaleStyles);
   const { colors } = useTheme();
-  const { viewMode, toggleViewMode } = useCatalogViewMode();
   const s = useQuickSaleScreen();
   const { catalog, layout } = s;
 
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [productPickerOpen, setProductPickerOpen] = useState(false);
   const [cartExpanded, setCartExpanded] = useState(false);
   const [discountLine, setDiscountLine] = useState<CartLine | null>(null);
   const [activeSearchField, setActiveSearchField] = useState<string | null>(
@@ -97,12 +89,28 @@ export default function QuickSaleScreen() {
     s.setCartQty(p, qty);
   };
 
+  const qtyMaxForLine = (line: CartLine) => {
+    const p = s.cartProductStub(line);
+    if (
+      p.blockSaleWhenOutOfStock &&
+      typeof p.stockQty === "number" &&
+      Number.isFinite(p.stockQty)
+    ) {
+      return Math.max(0, Math.floor(p.stockQty));
+    }
+    return undefined;
+  };
+
   useEffect(() => {
     if (!hasCart) {
       setCartExpanded(false);
       setDiscountLine(null);
     }
   }, [hasCart]);
+
+  useEffect(() => {
+    if (s.tab !== "produtos") setProductPickerOpen(false);
+  }, [s.tab]);
 
   useEffect(() => {
     if (!s.customerSearchLoading) setActiveSearchField(null);
@@ -125,34 +133,16 @@ export default function QuickSaleScreen() {
 
   const toastBottom = footerHeight + 8;
 
-  const tabBar = (
-    <View style={styles.tabBar}>
-      {TABS.map((t) => {
-        const active = s.tab === t.id;
-        const locked =
-          t.id !== "clientes" && !s.customerId
-            ? true
-            : t.id === "finalizar" && !s.canAccessFinalize;
-        return (
-          <Pressable
-            key={t.id}
-            style={[styles.tabItem, active && styles.tabItemActive]}
-            onPress={() => s.goTab(t.id)}
-            accessibilityState={{ selected: active, disabled: locked }}
-          >
-            <Text
-              style={[
-                styles.tabLabel,
-                active && styles.tabLabelActive,
-                locked && styles.tabLabelLocked,
-              ]}
-            >
-              {t.label}
-            </Text>
-          </Pressable>
-        );
-      })}
-    </View>
+  const flowStepper = (
+    <OrderFlowStepper
+      activeId={s.tab}
+      onStepPress={(id) => s.goTab(id)}
+      isStepLocked={(id) =>
+        id !== "clientes" && !s.customerId
+          ? true
+          : id === "finalizar" && !s.canAccessFinalize
+      }
+    />
   );
 
   const creditBlock =
@@ -521,8 +511,14 @@ export default function QuickSaleScreen() {
     </ScrollView>
   );
 
-  const productsHeader = (
-    <View style={styles.headerBlock}>
+  const produtosTab = (
+    <ScrollView
+      contentContainerStyle={[
+        styles.listContent,
+        { paddingBottom: footerHeight + 24 },
+      ]}
+      keyboardShouldPersistTaps="handled"
+    >
       {s.selectedCustomer ? (
         <Text style={styles.customerChip}>
           {s.selectedCustomer.tradeName || s.selectedCustomer.name}
@@ -532,84 +528,123 @@ export default function QuickSaleScreen() {
           {s.selectedPriceTable ? ` · ${s.selectedPriceTable.name}` : ""}
         </Text>
       ) : null}
-      <Text style={styles.sectionTitle}>Catálogo</Text>
-      <View style={styles.searchRow}>
-        <Search size={18} color={colors.iconMuted} style={styles.searchIcon} />
-        <ThemedTextInput
-          style={styles.searchInput}
-          placeholder={CATALOG_SEARCH_PLACEHOLDER}
-          value={catalog.productQuery}
-          onChangeText={catalog.setProductQuery}
-          autoCorrect={false}
-          autoCapitalize="none"
-          returnKeyType="search"
-        />
-        {catalog.productQuery.length > 0 ? (
-          <Pressable
-            style={styles.clearSearchBtn}
-            onPress={() => catalog.setProductQuery("")}
-            accessibilityLabel="Limpar busca"
-            hitSlop={8}
-          >
-            <X size={18} color={colors.textSecondary} strokeWidth={2.4} />
-          </Pressable>
-        ) : null}
-        <Pressable
-          style={styles.filterBtn}
-          onPress={() => setFiltersOpen(true)}
-          accessibilityLabel="Filtros"
+
+      <Text style={styles.sectionTitle}>Produtos</Text>
+
+      {hasCart ? (
+        <View style={styles.cartSection}>
+          {s.cartLines.map((line) => (
+            <View key={line.productId} style={styles.cartRow}>
+              <View style={styles.cartHead}>
+                <Text style={styles.cartName} numberOfLines={2}>
+                  {line.name}
+                </Text>
+                <Text style={styles.cartLineTotal}>
+                  R$ {fmtMoney(s.cartLineTotal(line))}
+                </Text>
+              </View>
+              <Text style={styles.cartMeta}>
+                Unit. R$ {fmtMoney(line.effectiveUnitPrice)}
+                {line.discountPercent > 0
+                  ? ` · −${line.discountPercent}%`
+                  : ""}
+              </Text>
+              <View style={styles.produtosLineActions}>
+                <QuantityStepper
+                  compact
+                  value={line.qty}
+                  min={0}
+                  max={qtyMaxForLine(line)}
+                  onChange={(qty) =>
+                    s.setCartQty(s.cartProductStub(line), qty)
+                  }
+                />
+                <View style={styles.cartActionSpacer} />
+                <Pressable
+                  style={[
+                    styles.discBtn,
+                    line.discountPercent > 0 && styles.discBtnOn,
+                    line.maxSellerDiscountPercent <= 0 && styles.discBtnDis,
+                  ]}
+                  disabled={line.maxSellerDiscountPercent <= 0}
+                  onPress={() => setDiscountLine(line)}
+                  accessibilityLabel={
+                    line.maxSellerDiscountPercent <= 0
+                      ? `${line.name} sem desconto permitido`
+                      : line.discountPercent > 0
+                        ? `Alterar desconto de ${line.name}, ${line.discountPercent}%`
+                        : `Aplicar desconto em ${line.name}`
+                  }
+                >
+                  <Percent
+                    size={14}
+                    color={
+                      line.discountPercent > 0
+                        ? colors.primaryForeground
+                        : colors.warning
+                    }
+                    strokeWidth={2.6}
+                  />
+                  <Text
+                    style={[
+                      styles.discBtnTxt,
+                      line.discountPercent > 0 && styles.discBtnTxtOn,
+                    ]}
+                  >
+                    {line.maxSellerDiscountPercent <= 0
+                      ? "Sem desconto"
+                      : line.discountPercent > 0
+                        ? `Desconto ${line.discountPercent}%`
+                        : "Aplicar desconto"}
+                  </Text>
+                </Pressable>
+                <Pressable
+                  hitSlop={8}
+                  onPress={() => s.setCartQty(s.cartProductStub(line), 0)}
+                  accessibilityLabel={`Remover ${line.name}`}
+                  style={styles.iconBtn}
+                >
+                  <Trash2 size={18} color={colors.danger} strokeWidth={2.2} />
+                </Pressable>
+              </View>
+            </View>
+          ))}
+          <View style={styles.cartTotalRow}>
+            <Text style={styles.cartTotalLabel}>Total</Text>
+            <Text style={styles.cartTotal}>
+              R$ {fmtMoney(s.cartTotal)}
+            </Text>
+          </View>
+        </View>
+      ) : (
+        <Text style={styles.produtosEmptyHint}>
+          Nenhum produto neste pedido ainda. Toque abaixo para buscar no
+          catálogo.
+        </Text>
+      )}
+
+      <Pressable
+        style={styles.addProductRow}
+        onPress={() => setProductPickerOpen(true)}
+        accessibilityLabel="Adicionar produto"
+      >
+        <View
+          style={[
+            styles.addProductIcon,
+            { backgroundColor: colors.primaryMuted },
+          ]}
         >
-          <SlidersHorizontal
-            size={20}
-            color={colors.primary}
-            strokeWidth={2.2}
-          />
-          {filterActive ? <View style={styles.filterBadge} /> : null}
-        </Pressable>
-        <Pressable
-          style={styles.scanBtn}
-          onPress={() => s.setBarcodeOpen(true)}
-        >
-          <ScanBarcode
-            size={22}
-            color={colors.primaryForeground}
-            strokeWidth={2.2}
-          />
-        </Pressable>
-      </View>
-
-      <CollapsibleCatalogSection
-        title="Mais vendidos"
-        products={catalog.topSellingProducts}
-        viewMode={viewMode}
-        tileWidth={layout.tileW}
-        listTileWidth={layout.listTileW}
-        catalogGap={layout.catalogGap}
-        favoriteIds={catalog.favoriteIds}
-        onToggleFavorite={catalog.toggleFavorite}
-        onProductPress={(p) => s.scheduleProductTap(p as SaleProduct)}
-        onQtyChange={(p, qty) => setProductQty(p as SaleProduct, qty)}
-        qtyByProductId={s.cartQtyByProductId}
-      />
-
-      <CollapsibleCatalogSection
-        title="Favoritos"
-        products={catalog.favoriteProductsList}
-        viewMode={viewMode}
-        tileWidth={layout.tileW}
-        listTileWidth={layout.listTileW}
-        catalogGap={layout.catalogGap}
-        favoriteIds={catalog.favoriteIds}
-        onToggleFavorite={catalog.toggleFavorite}
-        onProductPress={(p) => s.scheduleProductTap(p as SaleProduct)}
-        onQtyChange={(p, qty) => setProductQty(p as SaleProduct, qty)}
-        qtyByProductId={s.cartQtyByProductId}
-      />
-
-      <Text style={styles.subSection}>
-        Todos ({catalog.filteredProducts.length})
-      </Text>
-    </View>
+          <Package size={22} color={colors.primary} strokeWidth={2.2} />
+        </View>
+        <View style={styles.addProductCopy}>
+          <Text style={styles.addProductTitle}>Adicionar produto</Text>
+          <Text style={styles.addProductSub}>
+            Buscar e incluir itens neste pedido
+          </Text>
+        </View>
+        <ChevronRight size={20} color={colors.textMuted} strokeWidth={2.2} />
+      </Pressable>
+    </ScrollView>
   );
 
   const finalizarTab = (
@@ -659,54 +694,12 @@ export default function QuickSaleScreen() {
             : "Selecione o cliente"
         }
         showBack
-        rightAction={
-          s.tab === "produtos" ? (
-            <CatalogViewModeToggle
-              viewMode={viewMode}
-              onToggle={toggleViewMode}
-            />
-          ) : undefined
-        }
       />
-      {tabBar}
+      {flowStepper}
       <KeyboardAvoidingScreen style={styles.flex} offset={8}>
         {s.tab === "clientes" ? clientesTab : null}
 
-        {s.tab === "produtos" ? (
-          <FlatList
-            key={viewMode}
-            numColumns={viewMode === "list" ? 1 : 2}
-            data={catalog.filteredProducts}
-            keyExtractor={(item) => item.id}
-            ListHeaderComponent={productsHeader}
-            ListFooterComponent={<View style={{ height: footerHeight + 16 }} />}
-            contentContainerStyle={styles.listContent}
-            keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="on-drag"
-            columnWrapperStyle={
-              viewMode === "list"
-                ? undefined
-                : { gap: layout.catalogGap, marginBottom: layout.catalogGap }
-            }
-            renderItem={({ item: p }) => (
-              <ProductCatalogTile
-                variant={viewMode === "list" ? "list" : "grid"}
-                tileWidth={
-                  viewMode === "list" ? layout.listTileW : layout.tileW
-                }
-                product={p}
-                favorite={catalog.favoriteIds.has(p.id)}
-                onToggleFavorite={() => catalog.toggleFavorite(p.id)}
-                onAddPress={() => s.scheduleProductTap(p)}
-                onQtyChange={(qty) => setProductQty(p, qty)}
-                qtyInCart={s.cartQtyByProductId[p.id]}
-              />
-            )}
-            ListEmptyComponent={
-              <Text style={styles.warn}>{s.emptyCatalogMessage}</Text>
-            }
-          />
-        ) : null}
+        {s.tab === "produtos" ? produtosTab : null}
 
         {s.tab === "finalizar" ? finalizarTab : null}
 
@@ -808,16 +801,84 @@ export default function QuickSaleScreen() {
           onQtyChange={(line, qty) =>
             s.setCartQty(s.cartProductStub(line), qty)
           }
+          qtyMaxForLine={qtyMaxForLine}
           onOpenDiscount={(line) => setDiscountLine(line)}
           onRemoveLine={(line) => s.setCartQty(s.cartProductStub(line), 0)}
           canOverrideUnitPrice={s.canOverrideUnitPrice}
           onUnitPriceChange={(line, unitPrice) =>
             s.setLineUnitPrice(line.productId, unitPrice)
           }
+          overlay={
+            cartExpanded && liveDiscountLine ? (
+              <DiscountSheet
+                embedded
+                visible
+                productName={liveDiscountLine.name}
+                unitPrice={liveDiscountLine.effectiveUnitPrice}
+                currentPercent={liveDiscountLine.discountPercent}
+                maxPercent={liveDiscountLine.maxSellerDiscountPercent}
+                onCancel={() => setDiscountLine(null)}
+                onRemove={() => {
+                  s.applyLineDiscount(liveDiscountLine.productId, 0);
+                  setDiscountLine(null);
+                }}
+                onApply={(pct) => {
+                  const ok = s.applyLineDiscount(
+                    liveDiscountLine.productId,
+                    pct,
+                  );
+                  if (ok) setDiscountLine(null);
+                }}
+              />
+            ) : null
+          }
         />
 
+        {/* Montar só quando aberto — Modal+FlatList no mount da tela crashava no device. */}
+        {productPickerOpen && s.tab === "produtos" ? (
+          <ProductPickerSheet
+            visible
+            onClose={() => setProductPickerOpen(false)}
+            products={catalog.filteredProducts}
+            emptyMessage={s.emptyCatalogMessage}
+            productQuery={catalog.productQuery}
+            onProductQueryChange={catalog.setProductQuery}
+            filterActive={filterActive}
+            onOpenFilters={() => setFiltersOpen(true)}
+            onOpenBarcode={() => s.setBarcodeOpen(true)}
+            favoriteIds={catalog.favoriteIds}
+            onToggleFavorite={catalog.toggleFavorite}
+            qtyByProductId={s.cartQtyByProductId}
+            onAddPress={(p) => s.scheduleProductTap(p as SaleProduct)}
+            onQtyChange={(p, qty) => setProductQty(p as SaleProduct, qty)}
+            choice={
+              s.priceTablePicker
+                ? {
+                    title: "Tabela de preço",
+                    subtitle: s.priceTablePicker.product.name,
+                    loading: s.priceTablePicker.loading,
+                    rows: s.priceTablePicker.options.map((item) => ({
+                      id: item.priceTableId,
+                      title: item.name,
+                      detail: item.promotionLabel,
+                      trailing: `R$ ${fmtMoney(item.effectiveUnitPrice)}`,
+                    })),
+                    onSelect: (id) => {
+                      const item = s.priceTablePicker?.options.find(
+                        (option) => option.priceTableId === id,
+                      );
+                      if (item) s.confirmPriceTableOption(item);
+                    },
+                    onBack: s.closePriceTablePicker,
+                  }
+                : null
+            }
+            listTileWidth={layout.listTileW}
+          />
+        ) : null}
+
         <DiscountSheet
-          visible={!!liveDiscountLine}
+          visible={!!liveDiscountLine && !cartExpanded}
           productName={liveDiscountLine?.name ?? ""}
           unitPrice={liveDiscountLine?.effectiveUnitPrice ?? 0}
           currentPercent={liveDiscountLine?.discountPercent ?? 0}
@@ -957,7 +1018,7 @@ export default function QuickSaleScreen() {
         ) : null}
 
         <Modal
-          visible={Boolean(s.priceTablePicker)}
+          visible={Boolean(s.priceTablePicker) && !productPickerOpen}
           animationType="slide"
           presentationStyle="pageSheet"
           onRequestClose={() => s.closePriceTablePicker()}

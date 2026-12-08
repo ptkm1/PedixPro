@@ -1,4 +1,11 @@
+import {
+  TAB_BAR_HEIGHT,
+  TAB_FAB_GAP,
+  TAB_FAB_HEIGHT,
+  tabBarBottomOffset,
+} from "@/components/layout/tabBarMetrics";
 import { AppToast, type AppToastTone } from "@/components/molecules/AppToast";
+import { useSegments } from "expo-router";
 import {
   createContext,
   useCallback,
@@ -27,6 +34,14 @@ const ToastContext = createContext<ToastContextValue | null>(null);
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets();
+  const onTabs = useSegments()[0] === "(tabs)";
+  const bottomOffset = onTabs
+    ? tabBarBottomOffset(insets.bottom) +
+      TAB_BAR_HEIGHT +
+      TAB_FAB_GAP +
+      TAB_FAB_HEIGHT +
+      8
+    : Math.max(insets.bottom, 12) + 16;
   const [visible, setVisible] = useState(false);
   const [message, setMessage] = useState("");
   const [tone, setTone] = useState<AppToastTone>("success");
@@ -77,7 +92,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           message={message}
           tone={tone}
           onDismiss={dismissToast}
-          bottomOffset={Math.max(insets.bottom, 12) + 16}
+          bottomOffset={bottomOffset}
         />
       </View>
     </ToastContext.Provider>
