@@ -158,6 +158,16 @@ function tabA11yLabel(
   return fallback;
 }
 
+function tabVisualLabel(
+  options: BottomTabBarProps["descriptors"][string]["options"],
+  fallback: string,
+) {
+  if (typeof options.title === "string" && options.title.length > 0) {
+    return options.title;
+  }
+  return fallback;
+}
+
 function isHiddenTab(
   options: BottomTabBarProps["descriptors"][string]["options"],
 ) {
@@ -216,7 +226,8 @@ function FloatingTabBar({ state, descriptors, navigation, insets }: BottomTabBar
           if (isHiddenTab(options)) return null;
           const focused = state.index === index;
           const color = focused ? colors.primary : colors.iconMuted;
-          const label = tabA11yLabel(options, route.name);
+          const a11yLabel = tabA11yLabel(options, route.name);
+          const label = tabVisualLabel(options, route.name);
 
           const onPress = () => {
             const event = navigation.emit({
@@ -236,7 +247,7 @@ function FloatingTabBar({ state, descriptors, navigation, insets }: BottomTabBar
               key={route.key}
               accessibilityRole={Platform.OS === "ios" ? "button" : "tab"}
               accessibilityState={{ selected: focused }}
-              accessibilityLabel={label}
+              accessibilityLabel={a11yLabel}
               onPress={onPress}
               onLongPress={() => {
                 navigation.emit({
@@ -247,6 +258,18 @@ function FloatingTabBar({ state, descriptors, navigation, insets }: BottomTabBar
               style={tabStyles.item}
             >
               {options.tabBarIcon?.({ focused, color, size: 18 })}
+              <Text
+                numberOfLines={1}
+                style={[
+                  tabStyles.label,
+                  {
+                    color,
+                    fontWeight: focused ? "700" : "500",
+                  },
+                ]}
+              >
+                {label}
+              </Text>
             </Pressable>
           );
         })}
@@ -406,6 +429,14 @@ const tabStyles = StyleSheet.create({
     height: "100%",
     alignItems: "center",
     justifyContent: "center",
+    gap: 2,
+    paddingHorizontal: 2,
+  },
+  label: {
+    fontSize: 10,
+    lineHeight: 12,
+    textAlign: "center",
+    letterSpacing: 0.1,
   },
 });
 

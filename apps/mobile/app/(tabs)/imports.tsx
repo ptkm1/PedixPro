@@ -51,29 +51,31 @@ export default function ImportsScreen() {
           />
         </ThemedCard>
 
-        <ThemedCard style={{ gap: 10 }}>
-          <ThemedButton
-            variant="outline"
-            onPress={() => void s.shareTemplate()}
-            disabled={s.busy}
-          >
-            Compartilhar modelo Pedix
-          </ThemedButton>
-          <ThemedButton
-            variant="outline"
-            onPress={() => void s.pickFile()}
-            disabled={s.busy}
-          >
-            Selecionar arquivo
-          </ThemedButton>
-          {s.fileName ? (
-            <ThemedText variant="bodySm" muted>
-              Arquivo: {s.fileName}
-              {s.headers.length
-                ? ` · ${s.mappedCount}/${s.fields.length} mapeadas`
-                : ""}
-            </ThemedText>
-          ) : null}
+        <ThemedCard>
+          <View style={{ gap: 12 }}>
+            <ThemedButton
+              variant="outline"
+              onPress={() => void s.shareTemplate()}
+              disabled={s.busy}
+            >
+              Compartilhar modelo Pedix
+            </ThemedButton>
+            <ThemedButton
+              variant="outline"
+              onPress={() => void s.pickFile()}
+              disabled={s.busy}
+            >
+              Selecionar arquivo
+            </ThemedButton>
+            {s.fileName ? (
+              <ThemedText variant="bodySm" muted>
+                Arquivo: {s.fileName}
+                {s.headers.length
+                  ? ` · ${s.mappedCount}/${s.fields.length} mapeadas`
+                  : ""}
+              </ThemedText>
+            ) : null}
+          </View>
         </ThemedCard>
 
         {s.headers.length > 0 ? (

@@ -1,5 +1,5 @@
-/** Altura da cápsula (só ícones). */
-export const TAB_BAR_HEIGHT = 52;
+/** Altura da cápsula (ícone + label). */
+export const TAB_BAR_HEIGHT = 64;
 /** Margem lateral da tab flutuante. */
 export const TAB_SIDE_MARGIN = 16;
 /** Folga entre a tab e a safe area / borda inferior. */
