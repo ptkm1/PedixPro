@@ -13,24 +13,27 @@ export type SaleDetailPanelProps = {
   /** Ações principais (repetir venda, PDF) dentro do card de resumo. */
   actions?: ReactNode;
   onOpenCustomer?: () => void;
+  /** Oculta o acompanhamento quando ele já aparece no topo (mapa/cabeçalho). */
+  showStage?: boolean;
 };
 
 /**
  * Detalhe visual de uma venda.
  *
  * Hierarquia inspirada em telas de detalhe de pedido de Shopify/Amazon/iFood:
- * 1. resumo (etapa + total + ações), 2. acompanhamento/alertas, 3. cliente,
- * 4. itens, 5. dados operacionais e observações.
+ * resumo (total + ações), cliente, itens, dados operacionais e observações.
+ * O acompanhamento é renderizado no topo da tela (mapa ou antes do resumo).
  */
 export function SaleDetailPanel({
   order,
   actions,
   onOpenCustomer,
+  showStage = true,
 }: SaleDetailPanelProps) {
   return (
     <View style={styles.root}>
       <SaleDetailHero order={order} actions={actions} />
-      <SaleStageCard order={order} />
+      {showStage ? <SaleStageCard order={order} /> : null}
       <SaleCustomerCard order={order} onOpenCustomer={onOpenCustomer} />
       <SaleItemsCard order={order} />
       <SaleInfoCard order={order} />

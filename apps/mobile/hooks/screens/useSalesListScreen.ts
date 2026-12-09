@@ -27,6 +27,7 @@ export type SellerOrderListItem = {
     state?: string | null;
     neighborhood?: string | null;
     street?: string | null;
+    number?: string | null;
     phone?: string | null;
     latitude?: unknown;
     longitude?: unknown;

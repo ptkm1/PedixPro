@@ -111,7 +111,13 @@ function Banner({
   );
 }
 
-function StageTimeline({ order }: { order: SellerOrderDetail }) {
+function StageTimeline({
+  order,
+  compact,
+}: {
+  order: SellerOrderDetail;
+  compact?: boolean;
+}) {
   const { colors } = useTheme();
   const tone = saleStageTone(order, colors);
   const currentIndex = saleStageStepIndex(order);
@@ -122,7 +128,10 @@ function StageTimeline({ order }: { order: SellerOrderDetail }) {
     <GlassSurface
       radius={radiiPx.xl}
       style={{ borderColor: colorWithAlpha(tone.fg, 0.24) }}
-      contentStyle={styles.timelineCard}
+      contentStyle={[
+        styles.timelineCard,
+        compact ? styles.timelineCardCompact : null,
+      ]}
     >
       <View style={styles.timelineHead}>
         <View style={styles.timelineTitleRow}>
@@ -158,7 +167,7 @@ function StageTimeline({ order }: { order: SellerOrderDetail }) {
         </View>
       </View>
 
-      {description ? (
+      {description && !compact ? (
         <ThemedText variant="caption" muted>
           {description}
         </ThemedText>
@@ -251,13 +260,15 @@ function StageTimeline({ order }: { order: SellerOrderDetail }) {
 
 export type SaleStageCardProps = {
   order: SellerOrderDetail;
+  /** Versão compacta para sobreposição no mapa (sem descrição da etapa). */
+  compact?: boolean;
 };
 
 /**
  * Acompanhamento do pedido: timeline logística para etapas do sistema e
  * avisos claros para exceções (cancelado, liberação de crédito, rascunho).
  */
-export function SaleStageCard({ order }: SaleStageCardProps) {
+export function SaleStageCard({ order, compact }: SaleStageCardProps) {
   if (saleIsCancelled(order)) {
     return (
       <Banner
@@ -306,7 +317,7 @@ export function SaleStageCard({ order }: SaleStageCardProps) {
     );
   }
 
-  return <StageTimeline order={order} />;
+  return <StageTimeline order={order} compact={compact} />;
 }
 
 const styles = StyleSheet.create({
@@ -344,6 +355,10 @@ const styles = StyleSheet.create({
   },
   timelineCard: {
     gap: 12,
+  },
+  timelineCardCompact: {
+    gap: 10,
+    paddingVertical: 14,
   },
   timelineHead: {
     flexDirection: "row",

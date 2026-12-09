@@ -37,6 +37,8 @@ export type SellerOrderDetail = {
     neighborhood?: string | null;
     street?: string | null;
     number?: string | null;
+    latitude?: unknown;
+    longitude?: unknown;
   } | null;
   paymentCondition?: {
     id: string;
@@ -96,6 +98,9 @@ export function useSaleDetailScreen() {
                 state: row.customer.state,
                 neighborhood: row.customer.neighborhood,
                 street: row.customer.street,
+                number: row.customer.number,
+                latitude: row.customer.latitude,
+                longitude: row.customer.longitude,
               }
             : null,
           paymentCondition: row.paymentCondition ?? null,

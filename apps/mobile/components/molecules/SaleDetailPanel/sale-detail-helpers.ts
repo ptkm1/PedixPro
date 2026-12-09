@@ -223,6 +223,46 @@ export function saleCustomerAddressLine(
   return streetLine || neighborhood || null;
 }
 
+function parseCoordinate(value: unknown): number | null {
+  if (value == null) return null;
+  if (typeof value === "number") {
+    return Number.isFinite(value) ? value : null;
+  }
+  if (typeof value === "string") {
+    const parsed = Number(value.trim().replace(",", "."));
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  if (typeof value === "object") {
+    const decimal = value as {
+      toNumber?: () => number;
+      toString?: () => string;
+    };
+    if (typeof decimal.toNumber === "function") {
+      const parsed = decimal.toNumber();
+      return Number.isFinite(parsed) ? parsed : null;
+    }
+    if (typeof decimal.toString === "function") {
+      const parsed = Number(decimal.toString());
+      return Number.isFinite(parsed) ? parsed : null;
+    }
+  }
+  return null;
+}
+
+/** Coordenadas válidas do cliente (latitude/longitude são opcionais no cadastro). */
+export function saleCustomerCoordinates(
+  customer: SellerOrderDetail["customer"],
+): { latitude: number; longitude: number } | null {
+  const latitude = parseCoordinate(customer?.latitude);
+  const longitude = parseCoordinate(customer?.longitude);
+  if (latitude == null || longitude == null) return null;
+  if (latitude < -90 || latitude > 90) return null;
+  if (longitude < -180 || longitude > 180) return null;
+  // 0,0 costuma indicar preenchimento acidental no cadastro.
+  if (latitude === 0 && longitude === 0) return null;
+  return { latitude, longitude };
+}
+
 export function saleCustomerPhone(
   customer: SellerOrderDetail["customer"],
 ): string | null {

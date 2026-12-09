@@ -423,6 +423,8 @@ export const sellerRoutes: FastifyPluginAsync = async (app) => {
             neighborhood: true,
             street: true,
             number: true,
+            latitude: true,
+            longitude: true,
           },
         },
         paymentCondition: {

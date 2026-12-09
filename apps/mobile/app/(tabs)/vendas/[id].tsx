@@ -1,7 +1,15 @@
 import { ThemedButton } from "@/components/atoms/ThemedButton";
 import { ThemedText } from "@/components/atoms/ThemedText";
 import { MobileHeader, MobileScreen, SafeScreen } from "@/components/layout";
-import { SaleDetailPanel } from "@/components/molecules/SaleDetailPanel";
+import {
+  SaleDetailPanel,
+  SaleMapHero,
+  SaleStageCard,
+} from "@/components/molecules/SaleDetailPanel";
+import {
+  saleCustomerCoordinates,
+  saleStageStepIndex,
+} from "@/components/molecules/SaleDetailPanel/sale-detail-helpers";
 import { useSaleDetailScreen } from "@/hooks/screens/useSaleDetailScreen";
 import { useTheme } from "@/lib/theme";
 import { colorWithAlpha } from "@/lib/theme/colorAlpha";
@@ -13,6 +21,9 @@ import {
   StyleSheet,
   View,
 } from "react-native";
+
+/** Mapa em tela cheia: a tela não aplica o inset superior. */
+const MAP_SAFE_EDGES = ["left", "right"] as const;
 
 export default function SaleDetailScreen() {
   const router = useRouter();
@@ -38,6 +49,14 @@ export default function SaleDetailScreen() {
   const headerSubtitle = order
     ? formatRelativeSaleDate(order.createdAt)
     : undefined;
+
+  const hasMap = Boolean(order && saleCustomerCoordinates(order.customer));
+  const stageIsTimeline = order ? saleStageStepIndex(order) >= 0 : false;
+
+  const goBack = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace("/(tabs)/vendas");
+  };
 
   const actions = (
     <View style={styles.actions}>
@@ -118,13 +137,34 @@ export default function SaleDetailScreen() {
     </View>
   );
 
-  return (
-    <SafeScreen variant="tab">
-      <MobileHeader
-        title={headerTitle}
-        subtitle={headerSubtitle}
-        showBack
+  const detailCards = order ? (
+    <>
+      {!hasMap || !stageIsTimeline ? <SaleStageCard order={order} /> : null}
+      <SaleDetailPanel
+        order={order}
+        actions={actions}
+        showStage={false}
+        onOpenCustomer={
+          order.customerId
+            ? () => router.push(`/customer/${order.customerId}`)
+            : undefined
+        }
       />
+    </>
+  ) : null;
+
+  return (
+    <SafeScreen
+      variant="tab"
+      edges={hasMap ? MAP_SAFE_EDGES : undefined}
+    >
+      {!hasMap ? (
+        <MobileHeader
+          title={headerTitle}
+          subtitle={headerSubtitle}
+          showBack
+        />
+      ) : null}
 
       {isLoading ? (
         <View style={styles.centered}>
@@ -166,6 +206,20 @@ export default function SaleDetailScreen() {
             Tentar novamente
           </ThemedButton>
         </View>
+      ) : hasMap ? (
+        <MobileScreen
+          scroll
+          refreshing={isRefetching}
+          onRefresh={() => void refetch()}
+          contentContainerStyle={styles.mapContent}
+        >
+          <SaleMapHero
+            order={order}
+            onBack={goBack}
+            showStage={stageIsTimeline}
+          />
+          <View style={styles.mapBody}>{detailCards}</View>
+        </MobileScreen>
       ) : (
         <MobileScreen
           scroll
@@ -173,15 +227,7 @@ export default function SaleDetailScreen() {
           onRefresh={() => void refetch()}
           contentContainerStyle={styles.content}
         >
-          <SaleDetailPanel
-            order={order}
-            actions={actions}
-            onOpenCustomer={
-              order.customerId
-                ? () => router.push(`/customer/${order.customerId}`)
-                : undefined
-            }
-          />
+          {detailCards}
         </MobileScreen>
       )}
     </SafeScreen>
@@ -206,6 +252,15 @@ const styles = StyleSheet.create({
   content: {
     gap: 12,
     paddingTop: 14,
+  },
+  mapContent: {
+    gap: 12,
+    paddingTop: 0,
+    paddingHorizontal: 0,
+  },
+  mapBody: {
+    gap: 12,
+    paddingHorizontal: 16,
   },
   actions: {
     gap: 8,
