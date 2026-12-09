@@ -46,6 +46,7 @@ import { GuidePage } from "./pages/GuidePage";
 import { HelpPage } from "./pages/HelpPage";
 import { InsightsPage } from "./pages/InsightsPage";
 import { IndicatorsAiPage } from "./pages/IndicatorsAiPage";
+import { MonthlyInsightPage } from "./pages/MonthlyInsightPage";
 import { LegalDocumentPage } from "./pages/LegalDocumentPage";
 import { LoginPage } from "./pages/LoginPage";
 import { NotificationsPage } from "./pages/NotificationsPage";
@@ -542,6 +543,10 @@ function AppRoutes() {
               element={<ReportCommissionsPayablePage />}
             />
             <Route path="relatorios/gestao" element={<ReportsPage />} />
+            <Route
+              path="relatorios/insight-mensal"
+              element={<MonthlyInsightPage />}
+            />
             <Route path="visitas" element={<CustomerVisitsPage />} />
             <Route path="rastreio" element={<SellerTrackingPage />} />
             <Route path="pedidos" element={<OrdersPage />} />

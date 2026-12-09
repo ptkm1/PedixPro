@@ -8393,6 +8393,8 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
   await app.register(establishmentRoutes, { prefix: "/establishments" });
   const { aiIndicatorsRoutes } = await import("./ai-indicators.js");
   await app.register(aiIndicatorsRoutes, { prefix: "/ai" });
+  const { aiMonthlyInsightsRoutes } = await import("./ai-monthly-insights.js");
+  await app.register(aiMonthlyInsightsRoutes, { prefix: "/ai" });
   const { aiChatRoutes } = await import("./ai-chat.js");
   await app.register(aiChatRoutes, { prefix: "/ai" });
 };

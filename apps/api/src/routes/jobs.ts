@@ -5,6 +5,8 @@ import { reconcileOpenReceivables } from "../services/banking/receivable-service
 import { runCustomerInactivation } from "../services/customer-status.js";
 import { runFiscalTransmitJobs } from "../services/fiscal-transmit-queue.js";
 import { recheckActiveContingencies } from "../services/nfe-contingency.js";
+import { runMonthlyInsightsJob } from "../services/ai/monthly-insight-job.js";
+import { isPeriodKey } from "../services/ai/monthly-insight-period.js";
 import { runMorningBriefJob } from "../services/morning-brief.js";
 import { runStockExpiryAlerts } from "../services/stock-expiry-alerts.js";
 
@@ -118,6 +120,32 @@ export async function jobsRoutes(app: FastifyInstance) {
       organizationId: body.success ? body.data.organizationId : undefined,
       syncRemote: body.success ? Boolean(body.data.syncRemote) : false,
       limit: body.success ? body.data.limit : undefined,
+    });
+  });
+
+  /**
+   * Insight do mês anterior (ou periodKey) para orgs com reports_ai.
+   * Sem GROQ_API_KEY devolve skippedReason=not_configured e não chama o Groq.
+   */
+  app.post("/monthly-insights", async (req, reply) => {
+    if (!assertCronSecret(reply, readCronSecret(req))) return;
+    const body = z
+      .object({
+        organizationId: z.string().optional(),
+        periodKey: z
+          .string()
+          .refine(isPeriodKey, "Mês inválido. Use YYYY-MM.")
+          .optional(),
+        force: z.boolean().optional(),
+      })
+      .safeParse(req.body ?? {});
+    if (!body.success) {
+      return reply.code(400).send({ error: "Mês inválido. Use YYYY-MM." });
+    }
+    return runMonthlyInsightsJob({
+      organizationId: body.data.organizationId,
+      periodKey: body.data.periodKey,
+      force: body.data.force,
     });
   });
 }
