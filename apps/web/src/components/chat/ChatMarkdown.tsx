@@ -4,7 +4,62 @@ type Block =
   | { type: "code"; text: string }
   | { type: "heading"; level: number; text: string }
   | { type: "list"; ordered: boolean; items: string[] }
+  | { type: "table"; header: string[]; rows: string[][] }
   | { type: "paragraph"; text: string };
+
+/** Marcador interno. Nunca vem do modelo; evita interpretar HTML. */
+const LINE_BREAK = "\u0000br\u0000";
+
+function normalize(source: string): string {
+  return source
+    .replace(/\r\n/g, "\n")
+    .replace(/<br\s*\/?>\s*(?=\|)/gi, "\n")
+    .replace(/<br\s*\/?>/gi, LINE_BREAK);
+}
+
+function splitRow(line: string): string[] {
+  let raw = line.trim();
+  if (raw.startsWith("|")) raw = raw.slice(1);
+  if (raw.endsWith("|")) raw = raw.slice(0, -1);
+  return raw.split("|").map((cell) => cell.trim());
+}
+
+function isPipeLine(line: string): boolean {
+  const trimmed = line.trim();
+  return trimmed.startsWith("|") && trimmed.includes("|", 1);
+}
+
+function isTableSeparator(line: string): boolean {
+  const cells = splitRow(line);
+  return (
+    cells.length >= 2 &&
+    cells.every((cell) => /^:?-{3,}:?$/.test(cell.replace(/\s/g, "")))
+  );
+}
+
+function takeTable(
+  lines: string[],
+  start: number,
+): { block: Extract<Block, { type: "table" }> | null; next: number } {
+  if (!isPipeLine(lines[start]?.trim() ?? "")) return { block: null, next: start };
+  const chunk: string[] = [];
+  let end = start;
+  while (end < lines.length) {
+    const trimmed = (lines[end] ?? "").trim();
+    if (!trimmed || !isPipeLine(trimmed)) break;
+    chunk.push(trimmed);
+    end += 1;
+  }
+  const separator = chunk.findIndex(isTableSeparator);
+  if (separator <= 0) return { block: null, next: start };
+  const header = splitRow(chunk[0] ?? "");
+  if (header.length < 2) return { block: null, next: start };
+  const rows = chunk
+    .slice(separator + 1)
+    .filter((line) => !isTableSeparator(line))
+    .map(splitRow);
+  return { block: { type: "table", header, rows }, next: end };
+}
 
 function parseBlocks(source: string): Block[] {
   const blocks: Block[] = [];
@@ -13,6 +68,7 @@ function parseBlocks(source: string): Block[] {
 
   const parseText = (chunk: string) => {
     const textLines = chunk.split("\n");
+    let cursor = 0;
     let paragraph: string[] = [];
     let list: { ordered: boolean; items: string[] } | null = null;
 
@@ -27,11 +83,20 @@ function parseBlocks(source: string): Block[] {
       list = null;
     };
 
-    for (const line of textLines) {
-      const trimmed = line.trim();
+    while (cursor < textLines.length) {
+      const trimmed = (textLines[cursor] ?? "").trim();
       if (!trimmed) {
         flushParagraph();
         flushList();
+        cursor += 1;
+        continue;
+      }
+      const table = takeTable(textLines, cursor);
+      if (table.block) {
+        flushParagraph();
+        flushList();
+        blocks.push(table.block);
+        cursor = table.next;
         continue;
       }
       const heading = /^(#{1,3})\s+(.+)$/.exec(trimmed);
@@ -43,6 +108,7 @@ function parseBlocks(source: string): Block[] {
           level: heading[1].length,
           text: heading[2],
         });
+        cursor += 1;
         continue;
       }
       const bullet = /^[-*]\s+(.+)$/.exec(trimmed);
@@ -57,10 +123,12 @@ function parseBlocks(source: string): Block[] {
         } else {
           list.items.push(item);
         }
+        cursor += 1;
         continue;
       }
       flushList();
       paragraph.push(trimmed);
+      cursor += 1;
     }
     flushParagraph();
     flushList();
@@ -84,13 +152,24 @@ function parseBlocks(source: string): Block[] {
       text.push(lines[index] ?? "");
       index += 1;
     }
-    parseText(text.join("\n"));
+    parseText(normalize(text.join("\n")));
   }
 
   return blocks;
 }
 
 function renderInline(text: string, keyPrefix: string): ReactNode[] {
+  const parts = text.split(LINE_BREAK);
+  return parts.flatMap((part, partIndex) => {
+    const nodes = renderInlinePart(part, `${keyPrefix}-${partIndex}`);
+    if (partIndex < parts.length - 1) {
+      nodes.push(<br key={`${keyPrefix}-br-${partIndex}`} />);
+    }
+    return nodes;
+  });
+}
+
+function renderInlinePart(text: string, keyPrefix: string): ReactNode[] {
   const nodes: ReactNode[] = [];
   const pattern =
     /(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\(https?:\/\/[^\s)]+\)|\*[^*]+\*)/g;
@@ -173,9 +252,45 @@ export function ChatMarkdown({ text }: { text: string }) {
               }
             >
               {block.items.map((item, itemIndex) => (
-                <li key={`${key}-${itemIndex}`}>{renderInline(item, `${key}-${itemIndex}`)}</li>
+                <li key={`${key}-${itemIndex}`}>
+                  {renderInline(item, `${key}-${itemIndex}`)}
+                </li>
               ))}
             </ListTag>
+          );
+        }
+        if (block.type === "table") {
+          return (
+            <div key={key} className="max-w-full overflow-x-auto">
+              <table className="w-full border-collapse text-left text-xs">
+                <thead>
+                  <tr>
+                    {block.header.map((cell, cellIndex) => (
+                      <th
+                        key={`${key}-h-${cellIndex}`}
+                        className="border-b border-foreground/20 px-2 py-1.5 align-top font-semibold"
+                      >
+                        {renderInline(cell, `${key}-h-${cellIndex}`)}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {block.rows.map((row, rowIndex) => (
+                    <tr key={`${key}-r-${rowIndex}`}>
+                      {block.header.map((_, cellIndex) => (
+                        <td
+                          key={`${key}-r-${rowIndex}-c-${cellIndex}`}
+                          className="border-b border-foreground/10 px-2 py-1.5 align-top"
+                        >
+                          {renderInline(row[cellIndex] ?? "", `${key}-${rowIndex}-${cellIndex}`)}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           );
         }
         return <p key={key}>{renderInline(block.text, key)}</p>;

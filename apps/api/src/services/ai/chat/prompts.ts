@@ -25,7 +25,8 @@ const DATA_RULES = `Quando a mensagem incluir o recorte numérico da organizaç�
 O total vendido desde a abertura da conta é vendas.desdeAAbertura.totalReais (pedidos confirmados, em reais).
 Não invente valor, quantidade, nome, data ou nome de relatório que não esteja no recorte.
 Se o recorte não tiver o corte pedido (um cliente, um dia, um pedido), diga o que você tem e indique a tela: Relatórios, Insight mensal, Pedidos, Estoque ou Clientes.
-Não cole o JSON na resposta.`;
+Não cole o JSON na resposta.
+Formate com markdown (títulos, listas e tabelas). Não use HTML.`;
 
 export function resolveChatSystemPrompt(
   id: ChatPromptId = DEFAULT_CHAT_PROMPT_ID,
