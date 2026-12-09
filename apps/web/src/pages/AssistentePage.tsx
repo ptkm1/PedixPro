@@ -131,8 +131,8 @@ export function AssistentePage() {
             Assistente
           </h1>
           <p className="max-w-xl text-sm text-muted-foreground">
-            Pergunte em português sobre o uso do Pedix Pro. A conversa fica só
-            nesta tela.
+            Pergunte em português sobre o uso do Pedix Pro e sobre os números
+            desta empresa. A conversa fica só nesta tela.
           </p>
         </div>
         <Button type="button" variant="outline" onClick={resetConversation}>

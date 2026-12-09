@@ -26,6 +26,8 @@ export type OrgChatInput = {
   messages: Array<Pick<ChatMessage, "role" | "content"> & { role: "user" | "assistant" }>;
   idempotencyKey: string;
   promptId?: ChatPromptId;
+  /** JSON do recorte da org. null = leitura falhou. undefined = prompt antigo, sem números. */
+  dataContext?: string | null;
   provider: ChatProvider;
   settings: Pick<
     ChatSettings,
@@ -62,7 +64,10 @@ function prepareTurn(input: OrgChatInput): PreparedTurn {
     providerMessages: [
       {
         role: "system",
-        content: resolveChatSystemPrompt(input.promptId ?? DEFAULT_CHAT_PROMPT_ID),
+        content: resolveChatSystemPrompt(
+          input.promptId ?? DEFAULT_CHAT_PROMPT_ID,
+          input.dataContext,
+        ),
       },
       ...trimmed,
     ],
