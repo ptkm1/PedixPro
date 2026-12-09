@@ -14,6 +14,7 @@ import {
     FileText,
     LayoutDashboard,
     MapPin,
+    MessageSquare,
     Navigation,
     Package,
     PackageCheck,
@@ -142,6 +143,13 @@ export const DASHBOARD_NAV: NavItem[] = [
     planFeature: "reports_ai",
   },
   {
+    to: "/assistente",
+    label: "Assistente",
+    icon: MessageSquare,
+    resource: "reports",
+    planFeature: "reports_ai",
+  },
+  {
     to: "/configuracoes",
     label: "Configurações",
     icon: Settings,
@@ -263,7 +271,7 @@ export function navForRole(
 
   return DASHBOARD_NAV.filter((item) => {
     if (!userHasPlanFeature(user, item.planFeature)) return false;
-    if (item.to === "/indicadores/ia") {
+    if (item.to === "/indicadores/ia" || item.to === "/assistente") {
       return user.role === "ADMIN";
     }
     if (item.to === "/configuracoes") {

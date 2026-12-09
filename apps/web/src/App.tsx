@@ -23,6 +23,7 @@ import { createAppQueryClient } from "./lib/query-client";
 import { isWebStaff, isWebTeamLeader } from "./lib/staff";
 import { ThemeProvider } from "./lib/theme";
 import { ActivateAccountPage } from "./pages/ActivateAccountPage";
+import { AssistentePage } from "./pages/AssistentePage";
 import { BroadcastNotificationsPage } from "./pages/BroadcastNotificationsPage";
 import { CommissionGoalsPage } from "./pages/CommissionGoalsPage";
 import { CommissionHubPage } from "./pages/CommissionHubPage";
@@ -556,6 +557,7 @@ function AppRoutes() {
             <Route path="vendas/:orderId" element={<LegacyVendasRedirect />} />
             <Route path="insights" element={<InsightsPage />} />
             <Route path="indicadores/ia" element={<IndicatorsAiPage />} />
+            <Route path="assistente" element={<AssistentePage />} />
             <Route
               path="indicadores"
               element={<Navigate to="/relatorios" replace />}
