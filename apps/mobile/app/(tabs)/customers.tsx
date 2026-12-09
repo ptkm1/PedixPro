@@ -124,28 +124,35 @@ function PortfolioKpiPill({
         }}
       >
         <View style={styles.kpiInner}>
-          <View style={styles.kpiTop}>
-            <View
-              style={[
-                styles.kpiIconBox,
-                { backgroundColor: colorWithAlpha(accent, 0.15) },
-              ]}
-            >
-              <Icon size={14} color={accent} />
-            </View>
-            <ThemedText
-              variant="titleSm"
-              numberOfLines={1}
-              style={{ fontWeight: "800", color: colors.text }}
-            >
-              {value}
-            </ThemedText>
+          <View
+            style={[
+              styles.kpiIconBox,
+              { backgroundColor: colorWithAlpha(accent, 0.15) },
+            ]}
+          >
+            <Icon size={14} color={accent} />
           </View>
+          <ThemedText
+            variant="titleSm"
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.75}
+            style={{
+              marginTop: 5,
+              fontWeight: "800",
+              color: colors.text,
+              fontSize: 17,
+            }}
+          >
+            {value}
+          </ThemedText>
           <ThemedText
             variant="caption"
             muted
             numberOfLines={1}
-            style={{ fontWeight: "600", marginTop: 4 }}
+            adjustsFontSizeToFit
+            minimumFontScale={0.8}
+            style={{ fontWeight: "600", marginTop: 2, fontSize: 10 }}
           >
             {label}
           </ThemedText>
@@ -153,7 +160,14 @@ function PortfolioKpiPill({
             <ThemedText
               variant="caption"
               numberOfLines={1}
-              style={{ fontSize: 10, color: accent, fontWeight: "700" }}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
+              style={{
+                fontSize: 10,
+                color: accent,
+                fontWeight: "700",
+                marginTop: 1,
+              }}
             >
               {subValue}
             </ThemedText>
@@ -814,12 +828,6 @@ const styles = StyleSheet.create({
   },
   kpiInner: {
     padding: 11,
-  },
-  kpiTop: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 6,
   },
   kpiIconBox: {
     width: 26,
