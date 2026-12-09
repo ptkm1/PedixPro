@@ -184,7 +184,7 @@ export function AssistentePage() {
                 >
                   <div
                     className={cn(
-                      "max-w-[85%] rounded-2xl px-3 py-2",
+                      "min-w-0 max-w-[85%] rounded-2xl px-3 py-2",
                       mine
                         ? "bg-primary text-primary-foreground"
                         : "bg-muted text-foreground",
