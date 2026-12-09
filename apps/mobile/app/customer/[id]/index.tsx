@@ -1,3 +1,4 @@
+import { fmtMoney } from "@/components/atoms/formatMoney";
 import { ThemedButton } from "@/components/atoms/ThemedButton";
 import { ThemedCard } from "@/components/atoms/ThemedCard";
 import { ThemedText } from "@/components/atoms/ThemedText";
@@ -15,6 +16,8 @@ import type { CustomerRecord } from "@pedidos/shared";
 import {
     formatCnpjMask,
     formatCpfMask,
+    formatCustomerCode,
+    isFieldNotApplicable,
     isStateRegistrationUnavailable,
 } from "@pedidos/shared";
 import { useQuery } from "@tanstack/react-query";
@@ -22,6 +25,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import {
     CreditCard,
     Mail,
+    MessageCircle,
     Pencil,
     Phone,
     ShoppingCart,
@@ -201,6 +205,24 @@ export default function CustomerHubScreen() {
                 </ThemedText>
               ) : null}
               <View style={styles.badgeRow}>
+                {customer.code != null ? (
+                  <View
+                    style={[
+                      styles.badge,
+                      {
+                        backgroundColor: colorWithAlpha(colors.primary, 0.14),
+                        borderColor: colorWithAlpha(colors.primary, 0.35),
+                      },
+                    ]}
+                  >
+                    <ThemedText
+                      variant="caption"
+                      style={{ color: colors.primary, fontWeight: "800" }}
+                    >
+                      #{formatCustomerCode(customer)}
+                    </ThemedText>
+                  </View>
+                ) : null}
                 <View
                   style={[
                     styles.badge,
@@ -214,6 +236,24 @@ export default function CustomerHubScreen() {
                     {docLabel(customer)} · {formatDoc(customer)}
                   </ThemedText>
                 </View>
+                {customer.status === "INACTIVE" ? (
+                  <View
+                    style={[
+                      styles.badge,
+                      {
+                        backgroundColor: colors.surfaceMuted,
+                        borderColor: colors.border,
+                      },
+                    ]}
+                  >
+                    <ThemedText
+                      variant="caption"
+                      style={{ color: colors.textSecondary, fontWeight: "700" }}
+                    >
+                      Inativo
+                    </ThemedText>
+                  </View>
+                ) : null}
                 {customer.approvalStatus === "PENDING" ? (
                   <View
                     style={[
@@ -250,7 +290,8 @@ export default function CustomerHubScreen() {
                     </ThemedText>
                   </View>
                 ) : null}
-                {customer.creditBlocked ? (
+                {customer.creditBlocked ||
+                customer.creditSituation === "OVERDUE" ? (
                   <View
                     style={[
                       styles.badge,
@@ -264,7 +305,29 @@ export default function CustomerHubScreen() {
                       variant="caption"
                       style={{ color: colors.danger, fontWeight: "700" }}
                     >
-                      Crédito bloqueado
+                      {customer.creditBlocked
+                        ? "Crédito bloqueado"
+                        : customer.creditOverdueAmount
+                          ? `Vencido R$ ${fmtMoney(customer.creditOverdueAmount)}`
+                          : "Inadimplente"}
+                    </ThemedText>
+                  </View>
+                ) : customer.creditSituation === "OPEN" &&
+                  customer.creditOpenAmount ? (
+                  <View
+                    style={[
+                      styles.badge,
+                      {
+                        backgroundColor: colorWithAlpha(colors.warning, 0.14),
+                        borderColor: colorWithAlpha(colors.warning, 0.35),
+                      },
+                    ]}
+                  >
+                    <ThemedText
+                      variant="caption"
+                      style={{ color: colors.warning, fontWeight: "700" }}
+                    >
+                      Em aberto R$ {fmtMoney(customer.creditOpenAmount)}
                     </ThemedText>
                   </View>
                 ) : null}
@@ -371,9 +434,24 @@ export default function CustomerHubScreen() {
           </View>
 
           <Section icon={User} title="Cadastro">
+            {customer.code != null ? (
+              <InfoRow
+                label="Código interno"
+                value={`#${formatCustomerCode(customer)}`}
+              />
+            ) : null}
             <InfoRow label={docLabel(customer)} value={formatDoc(customer)} />
             {customer.legalName ? (
               <InfoRow label="Razão social" value={customer.legalName} />
+            ) : null}
+            {customer.region?.name ? (
+              <InfoRow label="Região" value={customer.region.name} />
+            ) : null}
+            {customer.seller?.user?.name ? (
+              <InfoRow
+                label="Vendedor responsável"
+                value={customer.seller.user.name}
+              />
             ) : null}
             {ie ? (
               <InfoRow label="Inscrição estadual" value={ie} />
@@ -381,7 +459,7 @@ export default function CustomerHubScreen() {
               isStateRegistrationUnavailable(customer.stateRegistration) ? (
               <InfoRow label="Inscrição estadual" value="Não informada" />
             ) : null}
-            {customer.notes ? (
+            {customer.notes && !isFieldNotApplicable(customer.notes) ? (
               <InfoRow label="Observações" value={customer.notes} />
             ) : null}
           </Section>
@@ -389,21 +467,46 @@ export default function CustomerHubScreen() {
           {(customer.email || customer.phone) && (
             <View style={styles.quickLinks}>
               {customer.phone ? (
-                <ThemedButton
-                  variant="outline"
-                  style={styles.flex}
-                  onPress={() => void Linking.openURL(`tel:${customer.phone}`)}
-                >
-                  <View style={styles.btnInner}>
-                    <Phone size={16} color={colors.primary} />
-                    <ThemedText
-                      variant="bodySm"
-                      style={{ color: colors.primary, fontWeight: "600" }}
-                    >
-                      Ligar
-                    </ThemedText>
-                  </View>
-                </ThemedButton>
+                <>
+                  <ThemedButton
+                    variant="outline"
+                    style={styles.flex}
+                    onPress={() => {
+                      const digits = customer.phone!.replace(/\D/g, "");
+                      const withCountry = digits.startsWith("55")
+                        ? digits
+                        : `55${digits}`;
+                      void Linking.openURL(`https://wa.me/${withCountry}`);
+                    }}
+                  >
+                    <View style={styles.btnInner}>
+                      <MessageCircle size={16} color={colors.success} />
+                      <ThemedText
+                        variant="bodySm"
+                        style={{ color: colors.success, fontWeight: "600" }}
+                      >
+                        WhatsApp
+                      </ThemedText>
+                    </View>
+                  </ThemedButton>
+                  <ThemedButton
+                    variant="outline"
+                    style={styles.flex}
+                    onPress={() =>
+                      void Linking.openURL(`tel:${customer.phone}`)
+                    }
+                  >
+                    <View style={styles.btnInner}>
+                      <Phone size={16} color={colors.primary} />
+                      <ThemedText
+                        variant="bodySm"
+                        style={{ color: colors.primary, fontWeight: "600" }}
+                      >
+                        Ligar
+                      </ThemedText>
+                    </View>
+                  </ThemedButton>
+                </>
               ) : null}
               {customer.email ? (
                 <ThemedButton

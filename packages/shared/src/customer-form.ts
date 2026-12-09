@@ -30,13 +30,24 @@ export type CustomerApprovalStatus = "APPROVED" | "PENDING" | "REJECTED";
 
 export type CustomerStatus = "ACTIVE" | "INACTIVE";
 
+export type CustomerCreditSituation = "OK" | "OPEN" | "OVERDUE";
+
 export type CustomerRecord = CustomerFormValues & {
   id: string;
   /** Código interno numérico sequencial por organização. */
   code?: number | null;
   sellerId?: string | null;
+  seller?: { id?: string; user?: { name: string } | null } | null;
+  regionId?: string | null;
+  region?: { id: string; code?: string | null; name: string } | null;
   creditLimit?: unknown;
   creditBlocked?: boolean;
+  /** Resumo de crédito calculado pela API (OK | OPEN | OVERDUE). */
+  creditSituation?: CustomerCreditSituation;
+  /** Saldo total em aberto (títulos + boletos). */
+  creditOpenAmount?: number;
+  /** Saldo vencido em aberto (títulos + boletos). */
+  creditOverdueAmount?: number;
   latitude?: unknown;
   longitude?: unknown;
   approvalStatus?: CustomerApprovalStatus;
@@ -47,6 +58,8 @@ export type CustomerRecord = CustomerFormValues & {
   /** Situação comercial (ativo / inativo). */
   status?: CustomerStatus;
   defaultPriceTableId?: string | null;
+  createdAt?: string | null;
+  updatedAt?: string | null;
 };
 
 /** Código do cliente; "—" se ainda não atribuído. */

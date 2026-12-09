@@ -16,7 +16,10 @@ import {
     teamMemberSellerIds,
     sellerScopeWhere,
 } from "../auth/org-roles.js";
-import { buildSellerCustomerCreditSnapshot } from "../services/credit.js";
+import {
+    attachCustomersCreditSummary,
+    buildSellerCustomerCreditSnapshot,
+} from "../services/credit.js";
 import {
     createSaleOrder,
     findIdempotentSale,
@@ -373,8 +376,23 @@ export const sellerRoutes: FastifyPluginAsync = async (app) => {
         customer: true,
         items: true,
         situation: {
-          select: { id: true, code: true, name: true },
+          select: {
+            id: true,
+            code: true,
+            name: true,
+            mapsToCancel: true,
+          },
         },
+        paymentCondition: {
+          select: {
+            id: true,
+            code: true,
+            name: true,
+            days: true,
+            installmentDays: true,
+          },
+        },
+        priceTable: { select: { id: true, name: true } },
         seller: {
           include: { user: { select: { name: true, phone: true } } },
         },
@@ -396,11 +414,27 @@ export const sellerRoutes: FastifyPluginAsync = async (app) => {
             id: true,
             name: true,
             tradeName: true,
-            document: true,
+            legalName: true,
+            cnpj: true,
+            cpf: true,
+            phone: true,
+            city: true,
+            state: true,
+            neighborhood: true,
+            street: true,
+            number: true,
+            latitude: true,
+            longitude: true,
           },
         },
         paymentCondition: {
-          select: { id: true, code: true, name: true },
+          select: {
+            id: true,
+            code: true,
+            name: true,
+            days: true,
+            installmentDays: true,
+          },
         },
         priceTable: { select: { id: true, name: true } },
         items: {
@@ -409,7 +443,12 @@ export const sellerRoutes: FastifyPluginAsync = async (app) => {
           },
         },
         situation: {
-          select: { id: true, code: true, name: true },
+          select: {
+            id: true,
+            code: true,
+            name: true,
+            mapsToCancel: true,
+          },
         },
         seller: {
           include: { user: { select: { name: true, phone: true } } },
@@ -1037,11 +1076,16 @@ export const sellerRoutes: FastifyPluginAsync = async (app) => {
           );
     const where: Prisma.CustomerWhereInput =
       searchAnd.length > 0 ? { AND: [scope, ...searchAnd] } : scope;
-    return prisma.customer.findMany({
+    const customers = await prisma.customer.findMany({
       where,
-      include: { specialPrices: true },
+      include: {
+        specialPrices: true,
+        seller: { include: { user: { select: { name: true } } } },
+        region: { select: { id: true, code: true, name: true } },
+      },
       orderBy: { name: "asc" },
     });
+    return attachCustomersCreditSummary(auth.organizationId, customers);
   });
 
   app.get("/customers/:id", async (req, reply) => {
@@ -1050,10 +1094,18 @@ export const sellerRoutes: FastifyPluginAsync = async (app) => {
     if (auth.role === "ADMIN") {
       const customer = await prisma.customer.findFirst({
         where: { id, organizationId: auth.organizationId },
-        include: { specialPrices: true },
+        include: {
+          specialPrices: true,
+          seller: { include: { user: { select: { name: true } } } },
+          region: { select: { id: true, code: true, name: true } },
+        },
       });
       if (!customer) return reply.status(404).send({ error: "Não encontrado" });
-      return customer;
+      const [enriched] = await attachCustomersCreditSummary(
+        auth.organizationId,
+        [customer],
+      );
+      return enriched;
     }
     const showUnassigned = await getSellerShowUnassignedCustomers(
       auth.organizationId,
@@ -1067,10 +1119,18 @@ export const sellerRoutes: FastifyPluginAsync = async (app) => {
           showUnassigned,
         ),
       },
-      include: { specialPrices: true },
+      include: {
+        specialPrices: true,
+        seller: { include: { user: { select: { name: true } } } },
+        region: { select: { id: true, code: true, name: true } },
+      },
     });
     if (!customer) return reply.status(404).send({ error: "Não encontrado" });
-    return customer;
+    const [enriched] = await attachCustomersCreditSummary(
+      auth.organizationId,
+      [customer],
+    );
+    return enriched;
   });
 
   app.get("/customers/:id/credit", async (req, reply) => {

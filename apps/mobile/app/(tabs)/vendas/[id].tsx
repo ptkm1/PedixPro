@@ -1,23 +1,40 @@
+import { ThemedButton } from "@/components/atoms/ThemedButton";
 import { ThemedText } from "@/components/atoms/ThemedText";
 import { MobileHeader, MobileScreen, SafeScreen } from "@/components/layout";
-import { SaleDetailPanel } from "@/components/molecules/SaleDetailPanel";
+import {
+  SaleDetailPanel,
+  SaleMapHero,
+  SaleStageCard,
+} from "@/components/molecules/SaleDetailPanel";
+import {
+  saleCustomerCoordinates,
+  saleStageStepIndex,
+} from "@/components/molecules/SaleDetailPanel/sale-detail-helpers";
 import { useSaleDetailScreen } from "@/hooks/screens/useSaleDetailScreen";
 import { useTheme } from "@/lib/theme";
 import { colorWithAlpha } from "@/lib/theme/colorAlpha";
-import { FileText, RotateCcw } from "lucide-react-native";
+import { formatRelativeSaleDate } from "@pedidos/shared";
+import { useRouter } from "expo-router";
+import { AlertCircle, FileText, RotateCcw } from "lucide-react-native";
 import {
-    ActivityIndicator,
-    Pressable,
-    StyleSheet,
-    Text,
-    View,
+  ActivityIndicator,
+  StyleSheet,
+  View,
 } from "react-native";
 
+/** Mapa em tela cheia: a tela não aplica o inset superior. */
+const MAP_SAFE_EDGES = ["left", "right"] as const;
+
 export default function SaleDetailScreen() {
+  const router = useRouter();
   const { colors } = useTheme();
   const {
     order,
     isLoading,
+    isRefetching,
+    isError,
+    error,
+    refetch,
     pdfPending,
     pdfErr,
     shareOrderPdf,
@@ -25,149 +42,192 @@ export default function SaleDetailScreen() {
     repeatThisSale,
   } = useSaleDetailScreen();
 
+  const headerTitle =
+    order?.orderNumber != null
+      ? `Pedido #${order.orderNumber}`
+      : "Detalhe da venda";
+  const headerSubtitle = order
+    ? formatRelativeSaleDate(order.createdAt)
+    : undefined;
+
+  const hasMap = Boolean(order && saleCustomerCoordinates(order.customer));
+  const stageIsTimeline = order ? saleStageStepIndex(order) >= 0 : false;
+
+  const goBack = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace("/(tabs)/vendas");
+  };
+
+  const actions = (
+    <View style={styles.actions}>
+      <View style={styles.actionsRow}>
+        {canRepeatSale ? (
+          <ThemedButton
+            onPress={repeatThisSale}
+            style={styles.actionBtn}
+            accessibilityLabel="Repetir esta venda"
+          >
+            <View style={styles.actionInner}>
+              <RotateCcw
+                size={16}
+                color={colors.primaryForeground}
+                strokeWidth={2.4}
+              />
+              <ThemedText
+                variant="bodySm"
+                style={{
+                  color: colors.primaryForeground,
+                  fontWeight: "700",
+                }}
+              >
+                Repetir venda
+              </ThemedText>
+            </View>
+          </ThemedButton>
+        ) : null}
+
+        <ThemedButton
+          variant={canRepeatSale ? "outline" : "primary"}
+          onPress={() => void shareOrderPdf()}
+          disabled={pdfPending}
+          style={styles.actionBtn}
+          accessibilityLabel="Baixar ou compartilhar PDF do pedido"
+        >
+          <View style={styles.actionInner}>
+            {pdfPending ? (
+              <ActivityIndicator
+                size="small"
+                color={
+                  canRepeatSale
+                    ? colors.primary
+                    : colors.primaryForeground
+                }
+              />
+            ) : (
+              <FileText
+                size={16}
+                color={
+                  canRepeatSale
+                    ? colors.primary
+                    : colors.primaryForeground
+                }
+                strokeWidth={2.4}
+              />
+            )}
+            <ThemedText
+              variant="bodySm"
+              style={{
+                color: canRepeatSale
+                  ? colors.primary
+                  : colors.primaryForeground,
+                fontWeight: "700",
+              }}
+            >
+              {pdfPending ? "Gerando…" : "PDF"}
+            </ThemedText>
+          </View>
+        </ThemedButton>
+      </View>
+
+      {pdfErr ? (
+        <ThemedText variant="caption" style={{ color: colors.danger }}>
+          {pdfErr}
+        </ThemedText>
+      ) : null}
+    </View>
+  );
+
+  const detailCards = order ? (
+    <>
+      {!hasMap || !stageIsTimeline ? <SaleStageCard order={order} /> : null}
+      <SaleDetailPanel
+        order={order}
+        actions={actions}
+        showStage={false}
+        onOpenCustomer={
+          order.customerId
+            ? () => router.push(`/customer/${order.customerId}`)
+            : undefined
+        }
+      />
+    </>
+  ) : null;
+
   return (
-    <SafeScreen variant="tab">
-      <MobileHeader title="Detalhe da venda" showBack />
-      {isLoading || !order ? (
+    <SafeScreen
+      variant="tab"
+      edges={hasMap ? MAP_SAFE_EDGES : undefined}
+    >
+      {!hasMap ? (
+        <MobileHeader
+          title={headerTitle}
+          subtitle={headerSubtitle}
+          showBack
+        />
+      ) : null}
+
+      {isLoading ? (
         <View style={styles.centered}>
           <ActivityIndicator color={colors.primary} />
+          <ThemedText variant="caption" muted style={{ marginTop: 10 }}>
+            Carregando pedido…
+          </ThemedText>
         </View>
-      ) : (
-        <MobileScreen scroll contentContainerStyle={styles.content}>
-          <SaleDetailPanel
+      ) : !order ? (
+        <View style={styles.centered}>
+          <View
+            style={[
+              styles.errorIcon,
+              { backgroundColor: colorWithAlpha(colors.danger, 0.12) },
+            ]}
+          >
+            <AlertCircle size={26} color={colors.danger} />
+          </View>
+          <ThemedText
+            variant="bodySm"
+            style={{ fontWeight: "700", textAlign: "center" }}
+          >
+            Não foi possível carregar este pedido
+          </ThemedText>
+          <ThemedText
+            variant="caption"
+            muted
+            style={{ textAlign: "center", marginTop: 4 }}
+          >
+            {isError && error instanceof Error
+              ? error.message
+              : "Verifique a conexão e tente novamente."}
+          </ThemedText>
+          <ThemedButton
+            variant="outline"
+            onPress={() => void refetch()}
+            style={{ marginTop: 12, minWidth: 180 }}
+          >
+            Tentar novamente
+          </ThemedButton>
+        </View>
+      ) : hasMap ? (
+        <MobileScreen
+          scroll
+          refreshing={isRefetching}
+          onRefresh={() => void refetch()}
+          contentContainerStyle={styles.mapContent}
+        >
+          <SaleMapHero
             order={order}
-            footer={
-              <View style={styles.actions}>
-                {pdfErr ? (
-                  <ThemedText
-                    variant="bodySm"
-                    style={{ color: colors.danger }}
-                  >
-                    {pdfErr}
-                  </ThemedText>
-                ) : null}
-
-                <View
-                  style={[
-                    styles.actionsRow,
-                    !canRepeatSale && styles.actionsRowSingle,
-                  ]}
-                >
-                  {canRepeatSale ? (
-                    <Pressable
-                      style={({ pressed }) => [
-                        styles.actionTile,
-                        styles.actionTileSecondary,
-                        {
-                          borderColor: colorWithAlpha(colors.primary, 0.35),
-                          backgroundColor: colorWithAlpha(colors.primary, 0.08),
-                          opacity: pressed ? 0.85 : 1,
-                        },
-                      ]}
-                      onPress={repeatThisSale}
-                      accessibilityLabel="Repetir esta venda"
-                    >
-                      <View
-                        style={[
-                          styles.actionIcon,
-                          {
-                            backgroundColor: colorWithAlpha(
-                              colors.primary,
-                              0.14,
-                            ),
-                          },
-                        ]}
-                      >
-                        <RotateCcw
-                          size={20}
-                          color={colors.primary}
-                          strokeWidth={2.3}
-                        />
-                      </View>
-                      <Text
-                        style={[styles.actionTitle, { color: colors.text }]}
-                      >
-                        Repetir
-                      </Text>
-                      <Text
-                        style={[
-                          styles.actionHint,
-                          { color: colors.textMuted },
-                        ]}
-                      >
-                        Nova venda igual
-                      </Text>
-                    </Pressable>
-                  ) : null}
-
-                  <Pressable
-                    style={({ pressed }) => [
-                      styles.actionTile,
-                      styles.actionTilePrimary,
-                      {
-                        backgroundColor: colors.primary,
-                        borderColor: colorWithAlpha(colors.primary, 0.7),
-                        opacity: pdfPending ? 0.7 : pressed ? 0.9 : 1,
-                        flex: canRepeatSale ? 1 : undefined,
-                        width: canRepeatSale ? undefined : "100%",
-                      },
-                    ]}
-                    disabled={pdfPending}
-                    onPress={() => void shareOrderPdf()}
-                    accessibilityLabel="Imprimir ou compartilhar PDF"
-                  >
-                    <View
-                      style={[
-                        styles.actionIcon,
-                        {
-                          backgroundColor: colorWithAlpha(
-                            colors.primaryForeground,
-                            0.18,
-                          ),
-                        },
-                      ]}
-                    >
-                      {pdfPending ? (
-                        <ActivityIndicator
-                          color={colors.primaryForeground}
-                          size="small"
-                        />
-                      ) : (
-                        <FileText
-                          size={20}
-                          color={colors.primaryForeground}
-                          strokeWidth={2.3}
-                        />
-                      )}
-                    </View>
-                    <Text
-                      style={[
-                        styles.actionTitle,
-                        { color: colors.primaryForeground },
-                      ]}
-                    >
-                      {pdfPending ? "Gerando…" : "PDF"}
-                    </Text>
-                    <Text
-                      style={[
-                        styles.actionHint,
-                        {
-                          color: colorWithAlpha(
-                            colors.primaryForeground,
-                            0.78,
-                          ),
-                        },
-                      ]}
-                    >
-                      {pdfPending
-                        ? "Aguarde um instante"
-                        : "Imprimir ou compartilhar"}
-                    </Text>
-                  </Pressable>
-                </View>
-              </View>
-            }
+            onBack={goBack}
+            showStage={stageIsTimeline}
           />
+          <View style={styles.mapBody}>{detailCards}</View>
+        </MobileScreen>
+      ) : (
+        <MobileScreen
+          scroll
+          refreshing={isRefetching}
+          onRefresh={() => void refetch()}
+          contentContainerStyle={styles.content}
+        >
+          {detailCards}
         </MobileScreen>
       )}
     </SafeScreen>
@@ -175,52 +235,49 @@ export default function SaleDetailScreen() {
 }
 
 const styles = StyleSheet.create({
-  centered: { flex: 1, justifyContent: "center", alignItems: "center" },
-  content: { gap: 12 },
+  centered: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 28,
+  },
+  errorIcon: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 12,
+  },
+  content: {
+    gap: 12,
+    paddingTop: 14,
+  },
+  mapContent: {
+    gap: 12,
+    paddingTop: 0,
+    paddingHorizontal: 0,
+  },
+  mapBody: {
+    gap: 12,
+    paddingHorizontal: 16,
+  },
   actions: {
-    gap: 10,
+    gap: 8,
   },
   actionsRow: {
     flexDirection: "row",
     alignItems: "stretch",
-    gap: 10,
+    gap: 8,
   },
-  actionsRowSingle: {
-    flexDirection: "column",
-  },
-  actionTile: {
+  actionBtn: {
     flex: 1,
-    minHeight: 108,
-    borderRadius: 16,
-    borderWidth: 1.5,
-    paddingVertical: 14,
-    paddingHorizontal: 12,
+    minHeight: 46,
+  },
+  actionInner: {
+    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 6,
-  },
-  actionTileSecondary: {},
-  actionTilePrimary: {
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.35,
-    shadowRadius: 10,
-  },
-  actionIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 2,
-  },
-  actionTitle: {
-    fontSize: 15,
-    fontWeight: "800",
-    letterSpacing: -0.2,
-  },
-  actionHint: {
-    fontSize: 11,
-    fontWeight: "600",
-    textAlign: "center",
+    gap: 7,
   },
 });

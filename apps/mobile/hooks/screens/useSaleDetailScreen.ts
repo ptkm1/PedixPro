@@ -11,7 +11,12 @@ export type SellerOrderDetail = {
   id: string;
   orderNumber?: number | null;
   status: string;
-  situation?: { id: string; code: string; name: string } | null;
+  situation?: {
+    id: string;
+    code: string;
+    name: string;
+    mapsToCancel?: boolean;
+  } | null;
   totalAmount: unknown;
   notes: string | null;
   creditHoldReasons?: unknown;
@@ -21,9 +26,27 @@ export type SellerOrderDetail = {
   customer: {
     name: string;
     tradeName?: string | null;
+    legalName?: string | null;
+    cnpj?: string | null;
+    cpf?: string | null;
+    /** Campo legado presente em caches antigos. */
     document?: string | null;
+    phone?: string | null;
+    city?: string | null;
+    state?: string | null;
+    neighborhood?: string | null;
+    street?: string | null;
+    number?: string | null;
+    latitude?: unknown;
+    longitude?: unknown;
   } | null;
-  paymentCondition?: { id: string; code: string; name: string } | null;
+  paymentCondition?: {
+    id: string;
+    code?: string | null;
+    name: string;
+    days?: number | null;
+    installmentDays?: number[];
+  } | null;
   priceTable?: { id: string; name: string } | null;
   seller?: { user: { name: string; phone?: string | null } } | null;
   items: {
@@ -55,13 +78,33 @@ export function useSaleDetailScreen() {
         if (!row) throw err;
         return {
           id: row.id,
+          orderNumber: row.orderNumber,
           status: row.status,
+          situation: row.situation ?? null,
           totalAmount: row.totalAmount,
           notes: null,
           createdAt: row.createdAt,
           customerId: row.customerId,
           paymentConditionId: row.paymentConditionId,
-          customer: row.customer ? { name: row.customer.name } : null,
+          customer: row.customer
+            ? {
+                name: row.customer.name,
+                tradeName: row.customer.tradeName,
+                legalName: row.customer.legalName,
+                cnpj: row.customer.cnpj,
+                cpf: row.customer.cpf,
+                phone: row.customer.phone,
+                city: row.customer.city,
+                state: row.customer.state,
+                neighborhood: row.customer.neighborhood,
+                street: row.customer.street,
+                number: row.customer.number,
+                latitude: row.customer.latitude,
+                longitude: row.customer.longitude,
+              }
+            : null,
+          paymentCondition: row.paymentCondition ?? null,
+          priceTable: row.priceTable ?? null,
           seller: row.seller,
           items: row.items.map((it, i) => ({
             id: `${row.id}-${it.productId ?? i}`,
@@ -81,13 +124,17 @@ export function useSaleDetailScreen() {
     setPdfErr(null);
     setPdfPending(true);
     try {
-      await sharePdf(`/seller/sales/${id}/pdf`, `pedido-${id.slice(0, 8)}.pdf`);
+      const code =
+        query.data?.orderNumber != null
+          ? String(query.data.orderNumber)
+          : id.slice(0, 8);
+      await sharePdf(`/seller/sales/${id}/pdf`, `pedido-${code}.pdf`);
     } catch (e) {
       setPdfErr(e instanceof Error ? e.message : "Falha ao gerar PDF");
     } finally {
       setPdfPending(false);
     }
-  }, [id]);
+  }, [id, query.data?.orderNumber]);
 
   const canRepeatSale = isRepeatableSale(query.data);
 
@@ -108,6 +155,10 @@ export function useSaleDetailScreen() {
   return {
     order: query.data,
     isLoading: query.isLoading,
+    isRefetching: query.isRefetching,
+    isError: query.isError,
+    error: query.error,
+    refetch: query.refetch,
     pdfPending,
     pdfErr,
     shareOrderPdf,
