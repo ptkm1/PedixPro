@@ -5,10 +5,16 @@ export type CustomerSearchable = {
   tradeName?: string | null;
   legalName?: string | null;
   city?: string | null;
+  state?: string | null;
+  neighborhood?: string | null;
+  street?: string | null;
+  buyerName?: string | null;
   cnpj?: string | null;
   cpf?: string | null;
   email?: string | null;
   phone?: string | null;
+  seller?: { user?: { name?: string | null } | null } | null;
+  region?: { name?: string | null; code?: string | null } | null;
 };
 
 /** Campos de busca do app (identificação do cliente na venda). */
@@ -68,8 +74,15 @@ export function matchesCustomerQuery(
     includesFold(customer.tradeName, folded) ||
     includesFold(customer.legalName, folded) ||
     includesFold(customer.city, folded) ||
+    includesFold(customer.state, folded) ||
+    includesFold(customer.neighborhood, folded) ||
+    includesFold(customer.street, folded) ||
+    includesFold(customer.buyerName, folded) ||
     includesFold(customer.email, folded) ||
-    includesFold(customer.phone, folded)
+    includesFold(customer.phone, folded) ||
+    includesFold(customer.seller?.user?.name, folded) ||
+    includesFold(customer.region?.name, folded) ||
+    includesFold(customer.region?.code, folded)
   ) {
     return true;
   }

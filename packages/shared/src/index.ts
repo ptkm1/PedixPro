@@ -339,6 +339,7 @@ export {
 } from "./customer-form.js";
 export type {
   CustomerApprovalStatus,
+  CustomerCreditSituation,
   CustomerDocumentType,
   CustomerFormErrors,
   CustomerFormValues,

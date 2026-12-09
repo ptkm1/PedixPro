@@ -158,7 +158,11 @@ import {
 import { reassignOrderSeller } from "../services/reassign-order-seller.js";
 import { updateSaleOrderItems } from "../services/update-sale-order-items.js";
 import { applyOrderSellerFilter } from "../util/order-seller-filter.js";
-import { checkCustomer, evaluateOrderCredit } from "../services/credit.js";
+import {
+    attachCustomersCreditSummary,
+    checkCustomer,
+    evaluateOrderCredit,
+} from "../services/credit.js";
 import {
     PriceTableServiceError,
     replaceCustomerSpecialPrices,
@@ -4518,99 +4522,18 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
       }
       where.AND = [...(Array.isArray(where.AND) ? where.AND : []), { OR: or }];
     }
-    return prisma.customer.findMany({
-      where,
-      orderBy: { name: "asc" },
-      include: {
-        seller: { include: { user: { select: { name: true } } } },
-        region: { select: { id: true, code: true, name: true } },
-      },
-    }).then(async (customers) => {
-      if (!customers.length) return customers;
-      const ids = customers.map((c) => c.id);
-      const today0 = new Date();
-      today0.setHours(0, 0, 0, 0);
-
-      const [openTitles, openReceivables] = await Promise.all([
-        prisma.customerCreditTitle.findMany({
-          where: {
-            organizationId: auth.organizationId,
-            customerId: { in: ids },
-            status: "OPEN",
-          },
-          select: {
-            customerId: true,
-            amount: true,
-            paidAmount: true,
-            dueDate: true,
-          },
-        }),
-        prisma.receivable.findMany({
-          where: {
-            organizationId: auth.organizationId,
-            customerId: { in: ids },
-            status: { in: ["PENDING", "PARTIALLY_PAID", "OVERDUE"] },
-          },
-          select: {
-            customerId: true,
-            amount: true,
-            paidAmount: true,
-            dueDate: true,
-            status: true,
-          },
-        }),
-      ]);
-
-      const summary = new Map<
-        string,
-        { openAmount: number; overdueAmount: number; situation: string }
-      >();
-      for (const id of ids) {
-        summary.set(id, {
-          openAmount: 0,
-          overdueAmount: 0,
-          situation: "OK",
-        });
-      }
-      const round = (n: number) => Math.round(n * 100) / 100;
-      for (const t of openTitles) {
-        const rem =
-          Number(t.amount) - Number(t.paidAmount);
-        if (rem <= 0) continue;
-        const s = summary.get(t.customerId)!;
-        s.openAmount = round(s.openAmount + rem);
-        if (t.dueDate < today0) {
-          s.overdueAmount = round(s.overdueAmount + rem);
-        }
-      }
-      for (const r of openReceivables) {
-        const rem = Number(r.amount) - Number(r.paidAmount);
-        if (rem <= 0) continue;
-        const s = summary.get(r.customerId)!;
-        s.openAmount = round(s.openAmount + rem);
-        if (r.status === "OVERDUE" || r.dueDate < today0) {
-          s.overdueAmount = round(s.overdueAmount + rem);
-        }
-      }
-      for (const c of customers) {
-        const s = summary.get(c.id)!;
-        if (c.creditBlocked || s.overdueAmount > 0) {
-          s.situation = "OVERDUE";
-        } else if (s.openAmount > 0) {
-          s.situation = "OPEN";
-        }
-      }
-
-      return customers.map((c) => {
-        const s = summary.get(c.id)!;
-        return {
-          ...c,
-          creditSituation: s.situation,
-          creditOpenAmount: s.openAmount,
-          creditOverdueAmount: s.overdueAmount,
-        };
-      });
-    });
+    return prisma.customer
+      .findMany({
+        where,
+        orderBy: { name: "asc" },
+        include: {
+          seller: { include: { user: { select: { name: true } } } },
+          region: { select: { id: true, code: true, name: true } },
+        },
+      })
+      .then((customers) =>
+        attachCustomersCreditSummary(auth.organizationId, customers),
+      );
   });
 
   app.patch("/customers/batch", async (req, reply) => {

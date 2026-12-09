@@ -313,6 +313,102 @@ export function violationsToJson(
   return violations as unknown as Prisma.InputJsonValue;
 }
 
+export type CustomerCreditSummaryItem = {
+  creditSituation: "OK" | "OPEN" | "OVERDUE";
+  creditOpenAmount: number;
+  creditOverdueAmount: number;
+};
+
+/**
+ * Enriquecimento em lote de clientes com resumo de títulos e recebíveis em aberto.
+ * Reutilizado por GET /admin/customers e GET /seller/customers.
+ */
+export async function attachCustomersCreditSummary<
+  T extends { id: string; creditBlocked?: boolean | null },
+>(
+  organizationId: string,
+  customers: T[],
+): Promise<Array<T & CustomerCreditSummaryItem>> {
+  if (!customers.length) return [];
+  const ids = customers.map((c) => c.id);
+  const today0 = startOfToday(new Date());
+
+  const [openTitles, openReceivables] = await Promise.all([
+    prisma.customerCreditTitle.findMany({
+      where: {
+        organizationId,
+        customerId: { in: ids },
+        status: "OPEN",
+      },
+      select: {
+        customerId: true,
+        amount: true,
+        paidAmount: true,
+        dueDate: true,
+      },
+    }),
+    prisma.receivable.findMany({
+      where: {
+        organizationId,
+        customerId: { in: ids },
+        status: { in: OPEN_RECEIVABLE },
+      },
+      select: {
+        customerId: true,
+        amount: true,
+        paidAmount: true,
+        dueDate: true,
+        status: true,
+      },
+    }),
+  ]);
+
+  const summary = new Map<string, CustomerCreditSummaryItem>();
+  for (const id of ids) {
+    summary.set(id, {
+      creditOpenAmount: 0,
+      creditOverdueAmount: 0,
+      creditSituation: "OK",
+    });
+  }
+
+  for (const t of openTitles) {
+    const rem = roundMoney(decToNum(t.amount) - decToNum(t.paidAmount));
+    if (rem <= EPS) continue;
+    const s = summary.get(t.customerId);
+    if (!s) continue;
+    s.creditOpenAmount = roundMoney(s.creditOpenAmount + rem);
+    if (t.dueDate < today0) {
+      s.creditOverdueAmount = roundMoney(s.creditOverdueAmount + rem);
+    }
+  }
+
+  for (const r of openReceivables) {
+    const rem = roundMoney(decToNum(r.amount) - decToNum(r.paidAmount));
+    if (rem <= EPS) continue;
+    const s = summary.get(r.customerId);
+    if (!s) continue;
+    s.creditOpenAmount = roundMoney(s.creditOpenAmount + rem);
+    if (r.status === "OVERDUE" || r.dueDate < today0) {
+      s.creditOverdueAmount = roundMoney(s.creditOverdueAmount + rem);
+    }
+  }
+
+  for (const c of customers) {
+    const s = summary.get(c.id)!;
+    if (c.creditBlocked || s.creditOverdueAmount > EPS) {
+      s.creditSituation = "OVERDUE";
+    } else if (s.creditOpenAmount > EPS) {
+      s.creditSituation = "OPEN";
+    }
+  }
+
+  return customers.map((c) => ({
+    ...c,
+    ...summary.get(c.id)!,
+  }));
+}
+
 export async function buildSellerCustomerCreditSnapshot(params: {
   organizationId: string;
   customerId: string;
