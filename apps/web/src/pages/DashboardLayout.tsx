@@ -2,6 +2,7 @@ import { Outlet } from "react-router-dom";
 import { DashboardSidebar } from "@/components/layout/DashboardSidebar";
 import { DashboardTopBar } from "@/components/layout/DashboardTopBar";
 import { EstablishmentProvider } from "@/auth/EstablishmentContext";
+import { SalesMonitoringProvider } from "@/components/reports/sales-monitoring-context";
 import { useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
@@ -10,6 +11,7 @@ export function DashboardLayout() {
 
   return (
     <EstablishmentProvider>
+      <SalesMonitoringProvider>
       <div
         className={cn(
           "relative flex h-dvh flex-col overflow-hidden",
@@ -29,6 +31,7 @@ export function DashboardLayout() {
           </main>
         </div>
       </div>
+      </SalesMonitoringProvider>
     </EstablishmentProvider>
   );
 }

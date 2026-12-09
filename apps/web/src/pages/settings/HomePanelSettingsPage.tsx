@@ -153,8 +153,9 @@ export function HomePanelSettingsPage() {
             ))}
           </ul>
           <p className="text-xs text-muted-foreground">
-            Rentabilidade = receita − custo do produto cadastrado. Itens sem
-            custo aparecem com custo zero e são sinalizados no gráfico.
+            Rentabilidade = receita − custo unitário gravado no item na venda
+            (cadastro atual só em pedidos antigos). Itens sem custo aparecem
+            com custo zero e são sinalizados no gráfico.
           </p>
         </div>
       </FormSection>

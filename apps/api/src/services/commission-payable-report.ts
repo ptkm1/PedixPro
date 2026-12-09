@@ -1,7 +1,10 @@
 import type { CommissionPayableCriterion, Prisma } from "@prisma/client";
 import { prisma } from "../db.js";
 import { decToNum } from "../util/money.js";
+import { settlementDateFromPayments } from "./order-lifecycle-dates.js";
 import { orderCode } from "./reports/pdf-common.js";
+
+export { settlementDateFromPayments };
 
 const REPORT_TZ = "America/Sao_Paulo";
 
@@ -20,6 +23,13 @@ export const COMMISSION_PAYABLE_CRITERIA = [
     title: "PEDIDOS FATURADOS",
     shortLabel: "Pedidos faturados",
     description: "Considera a comissão somente quando o pedido for faturado.",
+  },
+  {
+    value: "DELIVERED" as const,
+    title: "PEDIDOS ENTREGUES",
+    shortLabel: "Pedidos entregues",
+    description:
+      "Considera a comissão somente quando o pedido for entregue.",
   },
   {
     value: "SETTLED" as const,
@@ -127,26 +137,6 @@ export type CommissionPayableReport = {
   sellers: PayableSellerRow[];
 };
 
-type PaymentSlice = { amount: number; at: Date };
-
-/** Data em que o pedido ficou totalmente recebido (sem rateio). */
-export function settlementDateFromPayments(
-  totalDue: number,
-  payments: PaymentSlice[],
-): Date | null {
-  const due = roundMoney(totalDue);
-  if (due <= 0) return null;
-  const ordered = [...payments]
-    .filter((p) => p.amount > 0 && !Number.isNaN(p.at.getTime()))
-    .sort((a, b) => a.at.getTime() - b.at.getTime());
-  let acc = 0;
-  for (const p of ordered) {
-    acc = roundMoney(acc + p.amount);
-    if (acc + 1e-6 >= due) return p.at;
-  }
-  return null;
-}
-
 function mapItems(
   items: Array<{
     productName: string;
@@ -216,6 +206,43 @@ function payableSeller(
   return { sellerId, sellerName: seller.user.name };
 }
 
+function toEligible(
+  o: {
+    id: string;
+    orderNumber: number | null;
+    totalAmount: unknown;
+    sellerId: string | null;
+    seller: { user: { name: string } } | null;
+    customer: { name: string; tradeName: string | null } | null;
+    items: Array<{
+      productName: string;
+      quantity: number;
+      unitPrice: unknown;
+      commissionPercent: unknown;
+      commissionAmount: unknown;
+      priceTableName: string | null;
+    }>;
+  },
+  referenceDate: Date,
+  saleAmount?: number,
+): EligibleOrder | null {
+  const seller = payableSeller(o.sellerId, o.seller);
+  if (!seller) return null;
+  const mapped = mapItems(o.items);
+  return {
+    orderId: o.id,
+    sellerId: seller.sellerId,
+    sellerName: seller.sellerName,
+    customerName: o.customer?.tradeName || o.customer?.name || "—",
+    orderNumber: o.orderNumber,
+    saleAmount:
+      saleAmount ?? roundMoney(decToNum(o.totalAmount)),
+    commissionAmount: mapped.commissionAmount,
+    referenceDate,
+    items: mapped.items,
+  };
+}
+
 async function eligibleEmitted(
   organizationId: string,
   skipIds: Set<string>,
@@ -230,6 +257,7 @@ async function eligibleEmitted(
       id: true,
       orderNumber: true,
       createdAt: true,
+      emittedAt: true,
       totalAmount: true,
       sellerId: true,
       seller: { select: { user: { select: { name: true } } } },
@@ -238,22 +266,8 @@ async function eligibleEmitted(
     },
   });
   return orders.flatMap((o) => {
-    const seller = payableSeller(o.sellerId, o.seller);
-    if (!seller) return [];
-    const mapped = mapItems(o.items);
-    return [
-      {
-        orderId: o.id,
-        sellerId: seller.sellerId,
-        sellerName: seller.sellerName,
-        customerName: o.customer?.tradeName || o.customer?.name || "—",
-        orderNumber: o.orderNumber,
-        saleAmount: roundMoney(decToNum(o.totalAmount)),
-        commissionAmount: mapped.commissionAmount,
-        referenceDate: o.createdAt,
-        items: mapped.items,
-      },
-    ];
+    const row = toEligible(o, o.emittedAt ?? o.createdAt);
+    return row ? [row] : [];
   });
 }
 
@@ -283,6 +297,19 @@ async function eligibleInvoiced(
     if (firstByOrder.has(inv.orderId)) continue;
     firstByOrder.set(inv.orderId, inv.issuedAt ?? inv.createdAt);
   }
+
+  const stamped = await prisma.order.findMany({
+    where: {
+      organizationId,
+      status: "CONFIRMED",
+      invoicedAt: { not: null },
+      ...(skipIds.size ? { id: { notIn: [...skipIds] } } : {}),
+    },
+    select: { id: true, invoicedAt: true },
+  });
+  for (const o of stamped) {
+    if (o.invoicedAt) firstByOrder.set(o.id, o.invoicedAt);
+  }
   if (!firstByOrder.size) return [];
 
   const orders = await prisma.order.findMany({
@@ -294,6 +321,7 @@ async function eligibleInvoiced(
     select: {
       id: true,
       orderNumber: true,
+      invoicedAt: true,
       totalAmount: true,
       sellerId: true,
       seller: { select: { user: { select: { name: true } } } },
@@ -303,22 +331,40 @@ async function eligibleInvoiced(
   });
 
   return orders.flatMap((o) => {
-    const seller = payableSeller(o.sellerId, o.seller);
-    if (!seller) return [];
-    const mapped = mapItems(o.items);
-    return [
-      {
-        orderId: o.id,
-        sellerId: seller.sellerId,
-        sellerName: seller.sellerName,
-        customerName: o.customer?.tradeName || o.customer?.name || "—",
-        orderNumber: o.orderNumber,
-        saleAmount: roundMoney(decToNum(o.totalAmount)),
-        commissionAmount: mapped.commissionAmount,
-        referenceDate: firstByOrder.get(o.id) ?? new Date(),
-        items: mapped.items,
-      },
-    ];
+    const row = toEligible(
+      o,
+      o.invoicedAt ?? firstByOrder.get(o.id) ?? new Date(),
+    );
+    return row ? [row] : [];
+  });
+}
+
+async function eligibleDelivered(
+  organizationId: string,
+  skipIds: Set<string>,
+): Promise<EligibleOrder[]> {
+  const orders = await prisma.order.findMany({
+    where: {
+      organizationId,
+      status: "CONFIRMED",
+      deliveredAt: { not: null },
+      ...(skipIds.size ? { id: { notIn: [...skipIds] } } : {}),
+    },
+    select: {
+      id: true,
+      orderNumber: true,
+      deliveredAt: true,
+      totalAmount: true,
+      sellerId: true,
+      seller: { select: { user: { select: { name: true } } } },
+      customer: { select: { name: true, tradeName: true } },
+      items: { select: itemSelect },
+    },
+  });
+  return orders.flatMap((o) => {
+    if (!o.deliveredAt) return [];
+    const row = toEligible(o, o.deliveredAt);
+    return row ? [row] : [];
   });
 }
 
@@ -336,6 +382,7 @@ async function eligibleSettled(
       id: true,
       orderNumber: true,
       totalAmount: true,
+      settledAt: true,
       sellerId: true,
       seller: { select: { user: { select: { name: true } } } },
       customer: { select: { name: true, tradeName: true } },
@@ -356,7 +403,12 @@ async function eligibleSettled(
   const out: EligibleOrder[] = [];
   for (const o of orders) {
     const due = roundMoney(decToNum(o.totalAmount));
-    const payments: PaymentSlice[] = o.receipts.map((r) => ({
+    if (o.settledAt) {
+      const row = toEligible(o, o.settledAt, due);
+      if (row) out.push(row);
+      continue;
+    }
+    const payments = o.receipts.map((r) => ({
       amount: roundMoney(decToNum(r.amount)),
       at: r.receivedAt,
     }));
@@ -383,20 +435,8 @@ async function eligibleSettled(
       }
     }
     if (!at) continue;
-    const seller = payableSeller(o.sellerId, o.seller);
-    if (!seller) continue;
-    const mapped = mapItems(o.items);
-    out.push({
-      orderId: o.id,
-      sellerId: seller.sellerId,
-      sellerName: seller.sellerName,
-      customerName: o.customer?.tradeName || o.customer?.name || "—",
-      orderNumber: o.orderNumber,
-      saleAmount: due,
-      commissionAmount: mapped.commissionAmount,
-      referenceDate: at,
-      items: mapped.items,
-    });
+    const row = toEligible(o, at, due);
+    if (row) out.push(row);
   }
   return out;
 }
@@ -407,6 +447,7 @@ async function eligibleForCriterion(
   skipIds: Set<string>,
 ): Promise<EligibleOrder[]> {
   if (criterion === "INVOICED") return eligibleInvoiced(organizationId, skipIds);
+  if (criterion === "DELIVERED") return eligibleDelivered(organizationId, skipIds);
   if (criterion === "SETTLED") return eligibleSettled(organizationId, skipIds);
   return eligibleEmitted(organizationId, skipIds);
 }

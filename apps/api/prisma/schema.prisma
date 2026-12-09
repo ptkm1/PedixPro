@@ -49,6 +49,12 @@ enum OrderSyncMode {
   MANUAL
 }
 
+/// Formato do PDF ao imprimir o pedido na liberação.
+enum OrderPrintFormat {
+  A4
+  MM80
+}
+
 /// Como o catálogo do app do vendedor exibe preços das tabelas (só visualização).
 enum CatalogPriceDisplayMode {
   ALL
@@ -296,6 +302,7 @@ enum AccessLevel {
 enum CommissionPayableCriterion {
   EMITTED
   INVOICED
+  DELIVERED
   SETTLED
 }
 
@@ -323,6 +330,9 @@ model Organization {
   customerRegistrationMode CustomerRegistrationMode @default(AUTO)
   /// Se true, o vendedor pode editar quantidades de vendas na fila offline antes de sincronizar.
   sellerCanEditQueuedSales Boolean @default(false)
+  /// Se true, ao liberar o pedido o escritório abre a impressão (diálogo do navegador).
+  printOrderOnRelease Boolean @default(false)
+  printOrderOnReleaseFormat OrderPrintFormat @default(A4)
   /// Se true, clientes sem pedido confirmado há 6 meses passam a INACTIVE (reativam ao comprar).
   autoInactivateCustomersAfterMonths Boolean @default(false)
   /// Se true, a org permite gerar Indicadores IA (exige plano com reports_ai).
@@ -1597,6 +1607,14 @@ model Order {
   receivables    Receivable[]
   receipts       OrderReceipt[]
   commissionPayableLedger OrderCommissionPayableLedger?
+  /// Primeira confirmação/emissão. Não sobrescrever.
+  emittedAt      DateTime?
+  /// Primeira NF-e de saída autorizada. Não sobrescrever.
+  invoicedAt     DateTime?
+  /// Primeira entrega (etapa DELIVERED). Não sobrescrever.
+  deliveredAt    DateTime?
+  /// Primeira liquidação total. Não sobrescrever.
+  settledAt      DateTime?
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
@@ -1609,6 +1627,10 @@ model Order {
   @@index([organizationId, situationId])
   @@index([organizationId, establishmentId])
   @@index([organizationId, status, createdAt])
+  @@index([organizationId, emittedAt])
+  @@index([organizationId, invoicedAt])
+  @@index([organizationId, deliveredAt])
+  @@index([organizationId, settledAt])
   @@index([establishmentId])
   @@index([priceTableId])
 }
@@ -1621,6 +1643,8 @@ model OrderItem {
   product     Product  @relation(fields: [productId], references: [id], onDelete: Restrict)
   quantity    Int
   unitPrice   Decimal  @db.Decimal(12, 2)
+  /// Custo unitário vigente no momento da venda. Relatórios de lucro usam este valor.
+  unitCost    Decimal? @db.Decimal(12, 2)
   productName String
   commissionPercent Decimal? @db.Decimal(5, 2)
   commissionAmount  Decimal? @db.Decimal(14, 2)

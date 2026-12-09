@@ -2,12 +2,14 @@ import type { HomeChartIndicatorKey } from "@pedidos/shared";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../db.js";
 import { decToNum } from "../util/money.js";
+import { resolveOrderItemUnitCost } from "../util/order-item-cost.js";
 import { sellerLabelOrDirect } from "../util/order-seller-filter.js";
 
 /**
  * Rentabilidade = receita − custo.
- * Custo usa `Product.costPrice` (último custo cadastrado). Linhas sem custo
- * entram com custo 0 e incrementam `linesMissingCost` — sem inventar números.
+ * Custo usa o snapshot da linha (`OrderItem.unitCost`); se não houver,
+ * cai no `Product.costPrice` atual. Linhas sem custo entram com 0 e
+ * incrementam `linesMissingCost` — sem inventar números.
  */
 export type HomeIndicatorRow = {
   id: string;
@@ -296,6 +298,7 @@ async function buildProfitRows(params: {
           productName: true,
           quantity: true,
           unitPrice: true,
+          unitCost: true,
           product: { select: { costPrice: true } },
         },
       },
@@ -315,10 +318,7 @@ async function buildProfitRows(params: {
   for (const order of orders) {
     for (const item of order.items) {
       const revenue = decToNum(item.unitPrice) * item.quantity;
-      const unitCost =
-        item.product.costPrice != null
-          ? decToNum(item.product.costPrice)
-          : null;
+      const unitCost = resolveOrderItemUnitCost(item);
       const cost = unitCost != null ? unitCost * item.quantity : 0;
       if (unitCost == null) linesMissingCost += 1;
       totalRevenue += revenue;

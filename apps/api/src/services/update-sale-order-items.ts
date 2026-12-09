@@ -211,6 +211,7 @@ export async function updateSaleOrderItems(params: UpdateSaleOrderItemsParams) {
           productId: l.productId,
           quantity: l.quantity,
           unitPrice: l.unitPrice,
+          unitCost: l.unitCost,
           productName: l.productName,
           commissionPercent: l.commissionPercent,
           commissionAmount: l.commissionAmount,

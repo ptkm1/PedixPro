@@ -1,4 +1,5 @@
 import { useAuth } from "@/auth/AuthContext";
+import { formatMoneyAmount } from "@pedidos/shared";
 import { AppSelect } from "@/components/ui/app-select";
 import { DateTimePicker } from "@/components/ui/date-picker";
 import {
@@ -96,7 +97,7 @@ type DistributorInsights = {
 };
 
 function fmtMoney(n: number): string {
-  return n.toFixed(2).replace(".", ",");
+  return formatMoneyAmount(n);
 }
 
 function fmtDays(d: number | null, neverPurchased: boolean): string {

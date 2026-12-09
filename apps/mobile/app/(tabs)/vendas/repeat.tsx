@@ -34,7 +34,6 @@ export default function RepeatSalePickerScreen() {
       <MobileScreen
         refreshing={isRefetching}
         onRefresh={() => void refetch()}
-        contentContainerStyle={{ paddingBottom: 24 }}
       >
         <View
           style={[

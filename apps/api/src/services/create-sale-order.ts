@@ -355,6 +355,7 @@ export async function createSaleOrder(params: CreateSaleOrderParams) {
             productId: l.productId,
             quantity: l.quantity,
             unitPrice: l.unitPrice,
+            unitCost: l.unitCost,
             productName: l.productName,
             commissionPercent: l.commissionPercent,
             commissionAmount: l.commissionAmount,

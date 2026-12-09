@@ -28,7 +28,6 @@ export default function VendasListScreen() {
       <MobileScreen
         refreshing={isRefetching}
         onRefresh={() => void refetch()}
-        contentContainerStyle={{ paddingBottom: 24 }}
       >
         {isLoading ? (
           <ActivityIndicator

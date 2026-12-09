@@ -23,8 +23,21 @@ export function roundMoney(n: number): number {
   return Math.round(n * 100) / 100;
 }
 
+/**
+ * Valor em reais para exibição, sem o símbolo.
+ * 169237.77 → "169.237,77". Sem Intl, para o mesmo resultado no app (Hermes) e no Node.
+ */
+export function formatMoneyAmount(value: number): string {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return "0,00";
+  const sign = n < 0 ? "-" : "";
+  const [intRaw, frac] = Math.abs(n).toFixed(2).split(".");
+  const grouped = (intRaw ?? "0").replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  return `${sign}${grouped},${frac ?? "00"}`;
+}
+
 export function formatBrl(n: number): string {
-  return `R$${n.toFixed(2).replace(".", ",")}`;
+  return `R$ ${formatMoneyAmount(n)}`;
 }
 
 export const PRICE_BELOW_MIN_MESSAGE = "Preço abaixo do mínimo permitido.";

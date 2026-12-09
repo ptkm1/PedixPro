@@ -286,6 +286,7 @@ const OFF_NAV_PLAN_FEATURES: { prefix: string; feature: PlanFeature }[] = [
   { prefix: "/relatorios/comissoes", feature: "commissions" },
   { prefix: "/relatorios/clientes/visitas", feature: "visits" },
   { prefix: "/relatorios/faturamento", feature: "fiscal_nfe" },
+  { prefix: "/relatorios/vendas/monitoramento", feature: "reports_advanced" },
   { prefix: "/relatorios/vendas/resumo", feature: "reports_advanced" },
   { prefix: "/relatorios/vendas/ranking", feature: "reports_advanced" },
   { prefix: "/relatorios/vendas/resultado-financeiro", feature: "reports_advanced" },

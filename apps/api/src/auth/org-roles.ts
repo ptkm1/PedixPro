@@ -40,6 +40,7 @@ const MANAGER_GET_ALLOW = [
   /^\/reports\/margin$/,
   /^\/reports\/financial-result$/,
   /^\/reports\/financial-result\.pdf$/,
+  /^\/reports\/sales-monitoring$/,
   /^\/reports\/commission-statement$/,
   /^\/reports\/stock-health$/,
   /^\/reports\/credit-aging$/,

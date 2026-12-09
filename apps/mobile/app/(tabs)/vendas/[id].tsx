@@ -33,11 +33,7 @@ export default function SaleDetailScreen() {
           <ActivityIndicator color={colors.primary} />
         </View>
       ) : (
-        <MobileScreen
-          scroll
-          noBottomInset
-          contentContainerStyle={styles.content}
-        >
+        <MobileScreen scroll contentContainerStyle={styles.content}>
           <SaleDetailPanel
             order={order}
             footer={
@@ -180,7 +176,7 @@ export default function SaleDetailScreen() {
 
 const styles = StyleSheet.create({
   centered: { flex: 1, justifyContent: "center", alignItems: "center" },
-  content: { gap: 12, paddingBottom: 32 },
+  content: { gap: 12 },
   actions: {
     gap: 10,
   },

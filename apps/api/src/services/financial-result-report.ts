@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../db.js";
 import { decToNum } from "../util/money.js";
+import { resolveOrderItemUnitCost } from "../util/order-item-cost.js";
 import { sellerLabelOrDirect } from "../util/order-seller-filter.js";
 import {
   COLORS,
@@ -248,10 +249,10 @@ function evolutionPct(current: number, previous: number): number | null {
 }
 
 const CRITERIA_WITHOUT_FIXED =
-  "Critérios deste relatório: faturamento é o valor líquido do pedido (já com desconto de combo). Lucro = faturamento − custo dos produtos − comissões. Não entram impostos, fretes, taxas nem custos fixos.";
+  "Critérios deste relatório: faturamento é o valor líquido do pedido (já com desconto de combo). Lucro = faturamento − custo dos produtos no momento da venda − comissões. Não entram impostos, fretes, taxas nem custos fixos.";
 
 const CRITERIA_WITH_FIXED =
-  "Critérios deste relatório: faturamento é o valor líquido do pedido (já com desconto de combo). Lucro = faturamento − custo dos produtos − comissões. Lucro final ainda desconta os custos fixos rateados pelos dias do período. Não entram impostos, fretes ou taxas.";
+  "Critérios deste relatório: faturamento é o valor líquido do pedido (já com desconto de combo). Lucro = faturamento − custo dos produtos no momento da venda − comissões. Lucro final ainda desconta os custos fixos rateados pelos dias do período. Não entram impostos, fretes ou taxas.";
 
 const orderSelect = {
   id: true,
@@ -268,6 +269,7 @@ const orderSelect = {
       quantity: true,
       unitPrice: true,
       commissionAmount: true,
+      unitCost: true,
       product: {
         select: {
           costPrice: true,
@@ -366,8 +368,7 @@ function aggregateOrders(
     const billed = roundMoney(decToNum(order.totalAmount));
     const lineParts = order.items.map((item) => {
       const lineGross = roundMoney(decToNum(item.unitPrice) * item.quantity);
-      const unitCost =
-        item.product.costPrice != null ? decToNum(item.product.costPrice) : null;
+      const unitCost = resolveOrderItemUnitCost(item);
       if (unitCost == null) linesMissingCost += 1;
       return {
         item,

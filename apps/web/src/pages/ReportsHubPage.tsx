@@ -11,6 +11,7 @@ import {
     type LucideIcon,
 } from "lucide-react";
 import { Link } from "react-router-dom";
+import { useSalesMonitoring } from "@/components/reports/sales-monitoring-context";
 
 type ReportLink = {
   to: string;
@@ -18,6 +19,7 @@ type ReportLink = {
   description: string;
   planFeature?: PlanFeature;
   permission?: Parameters<typeof canRead>[1];
+  openSalesMonitoring?: boolean;
 };
 
 type ReportCategory = {
@@ -47,6 +49,14 @@ const CATEGORIES: ReportCategory[] = [
     title: "Vendas",
     icon: BarChart3,
     items: [
+      {
+        to: "/relatorios/vendas/monitoramento",
+        title: "Monitoramento de vendas",
+        description:
+          "Janela flutuante com filtros, abas e resultado financeiro da operação.",
+        planFeature: "reports_advanced",
+        openSalesMonitoring: true,
+      },
       {
         to: "/relatorios/vendas/resumo",
         title: "Resumo de vendas",
@@ -215,6 +225,7 @@ function userHasPlanFeature(
 
 export function ReportsHubPage() {
   const { user } = useAuth();
+  const salesMonitoring = useSalesMonitoring();
   const canReports = Boolean(
     user && canRead(user.role, "reports", user.permissions),
   );
@@ -290,6 +301,11 @@ export function ReportsHubPage() {
                 <Link
                   key={item.to}
                   to={item.to}
+                  onClick={(e) => {
+                    if (!item.openSalesMonitoring) return;
+                    e.preventDefault();
+                    salesMonitoring.openWindow();
+                  }}
                   className="group surface-card-glass flex gap-3 p-4 transition hover:border-primary/40 hover:shadow-md"
                 >
                   <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground transition group-hover:bg-primary/10 group-hover:text-primary">

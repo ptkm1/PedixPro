@@ -122,6 +122,7 @@ import {
     buildFinancialResultPdf,
     type FinancialPeriodGroup,
 } from "../services/financial-result-report.js";
+import { buildSalesMonitoring } from "../services/sales-monitoring-report.js";
 import {
     buildCommissionPayableReport,
     getCommissionPayableSettings,
@@ -575,6 +576,8 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
           sellerShowUnassignedCustomers: true,
           customerRegistrationMode: true,
           sellerCanEditQueuedSales: true,
+          printOrderOnRelease: true,
+          printOrderOnReleaseFormat: true,
           autoInactivateCustomersAfterMonths: true,
           homeIndicators: true,
         },
@@ -590,6 +593,8 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
       customerRegistrationMode:
         org?.customerRegistrationMode ?? ("AUTO" as const),
       sellerCanEditQueuedSales: org?.sellerCanEditQueuedSales ?? false,
+      printOrderOnRelease: org?.printOrderOnRelease ?? false,
+      printOrderOnReleaseFormat: org?.printOrderOnReleaseFormat ?? "A4",
       autoInactivateCustomersAfterMonths:
         org?.autoInactivateCustomersAfterMonths ?? false,
       homeIndicators: parseHomeIndicators(org?.homeIndicators),
@@ -616,6 +621,8 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
           .enum(["AUTO", "REQUIRE_APPROVAL"])
           .optional(),
         sellerCanEditQueuedSales: z.boolean().optional(),
+        printOrderOnRelease: z.boolean().optional(),
+        printOrderOnReleaseFormat: z.enum(["A4", "MM80"]).optional(),
         autoInactivateCustomersAfterMonths: z.boolean().optional(),
         homeIndicators: z
           .array(homeIndicatorKeySchema)
@@ -634,6 +641,8 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
       body.data.sellerShowUnassignedCustomers === undefined &&
       body.data.customerRegistrationMode === undefined &&
       body.data.sellerCanEditQueuedSales === undefined &&
+      body.data.printOrderOnRelease === undefined &&
+      body.data.printOrderOnReleaseFormat === undefined &&
       body.data.autoInactivateCustomersAfterMonths === undefined &&
       body.data.homeIndicators === undefined
     ) {
@@ -687,6 +696,14 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
               sellerCanEditQueuedSales: body.data.sellerCanEditQueuedSales,
             }
           : {}),
+        ...(body.data.printOrderOnRelease !== undefined
+          ? { printOrderOnRelease: body.data.printOrderOnRelease }
+          : {}),
+        ...(body.data.printOrderOnReleaseFormat !== undefined
+          ? {
+              printOrderOnReleaseFormat: body.data.printOrderOnReleaseFormat,
+            }
+          : {}),
         ...(body.data.autoInactivateCustomersAfterMonths !== undefined
           ? {
               autoInactivateCustomersAfterMonths:
@@ -701,6 +718,8 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
         sellerShowUnassignedCustomers: true,
         customerRegistrationMode: true,
         sellerCanEditQueuedSales: true,
+        printOrderOnRelease: true,
+        printOrderOnReleaseFormat: true,
         autoInactivateCustomersAfterMonths: true,
         homeIndicators: true,
       },
@@ -712,6 +731,8 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
       sellerShowUnassignedCustomers: updated.sellerShowUnassignedCustomers,
       customerRegistrationMode: updated.customerRegistrationMode,
       sellerCanEditQueuedSales: updated.sellerCanEditQueuedSales,
+      printOrderOnRelease: updated.printOrderOnRelease,
+      printOrderOnReleaseFormat: updated.printOrderOnReleaseFormat,
       autoInactivateCustomersAfterMonths:
         updated.autoInactivateCustomersAfterMonths,
       homeIndicators: parseHomeIndicators(updated.homeIndicators),
@@ -5762,13 +5783,26 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
   /** Alias amigável para o contador da Liberação de Pedidos. */
   app.get("/orders/pending-release-summary", async (req) => {
     const auth = req.auth!;
-    const count = await prisma.order.count({
-      where: {
-        ...orderScopeWhere(auth),
-        status: "PENDING_CREDIT_APPROVAL",
-      },
-    });
-    return { count };
+    const [count, org] = await Promise.all([
+      prisma.order.count({
+        where: {
+          ...orderScopeWhere(auth),
+          status: "PENDING_CREDIT_APPROVAL",
+        },
+      }),
+      prisma.organization.findUnique({
+        where: { id: auth.organizationId },
+        select: {
+          printOrderOnRelease: true,
+          printOrderOnReleaseFormat: true,
+        },
+      }),
+    ]);
+    return {
+      count,
+      printOrderOnRelease: org?.printOrderOnRelease ?? false,
+      printOrderOnReleaseFormat: org?.printOrderOnReleaseFormat ?? "A4",
+    };
   });
 
   app.post("/orders/:id/release", async (req, reply) => {
@@ -6822,7 +6856,7 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
     const auth = req.auth!;
     const body = z
       .object({
-        criterion: z.enum(["EMITTED", "INVOICED", "SETTLED"]),
+        criterion: z.enum(["EMITTED", "INVOICED", "DELIVERED", "SETTLED"]),
       })
       .safeParse(req.body);
     if (!body.success) return sendZodError(reply, body.error, req);
@@ -7303,6 +7337,58 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
         'attachment; filename="resultado-financeiro.pdf"',
       )
       .send(pdf);
+  });
+
+  app.get("/reports/sales-monitoring", async (req, reply) => {
+    const auth = req.auth!;
+    if (isTeamLeaderAuth(auth)) {
+      return reply.status(403).send({
+        error: "Monitoramento de vendas disponível apenas para admin/gestor",
+      });
+    }
+    const includeProfit = await canReadEffectiveForUser(
+      auth.organizationId,
+      auth.sub,
+      auth.role,
+      "reports_profit_percent",
+    );
+    const q = z
+      .object({
+        from: z.string().optional(),
+        to: z.string().optional(),
+        sellerId: z.string().optional(),
+        supplierId: z.string().optional(),
+        teamId: z.string().optional(),
+        operation: z.enum(["SALE"]).optional(),
+        establishmentIds: z.string().optional(),
+      })
+      .safeParse(req.query);
+    let sellerIds: string[] | undefined;
+    if (auth.role === "MANAGER") {
+      const sellers = await prisma.seller.findMany({
+        where: sellerScopeWhere(auth),
+        select: { id: true },
+      });
+      sellerIds = sellers.map((s) => s.id);
+    }
+    const establishmentIds = q.success
+      ? q.data.establishmentIds
+          ?.split(",")
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : undefined;
+    return buildSalesMonitoring({
+      organizationId: auth.organizationId,
+      from: q.success ? q.data.from : undefined,
+      to: q.success ? q.data.to : undefined,
+      sellerId: q.success ? q.data.sellerId : undefined,
+      sellerIds,
+      supplierId: q.success ? q.data.supplierId : undefined,
+      teamId: q.success ? q.data.teamId : undefined,
+      operation: q.success ? q.data.operation : undefined,
+      establishmentIds,
+      includeProfit,
+    });
   });
 
   app.get("/reports/commission-statement", async (req, reply) => {

@@ -208,6 +208,13 @@ export function ProductCatalogTile(props: {
             value={qtyInCart}
             onChange={onQtyChange}
             min={0}
+            max={
+              product.blockSaleWhenOutOfStock &&
+              typeof product.stockQty === "number" &&
+              Number.isFinite(product.stockQty)
+                ? Math.max(0, Math.floor(product.stockQty))
+                : undefined
+            }
             compact
             fullWidth
           />

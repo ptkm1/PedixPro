@@ -1,6 +1,7 @@
 import { fmtMoney } from "@/components/atoms/formatMoney";
 import { ThemedTextInput } from "@/components/atoms/ThemedTextInput";
 import { useTheme } from "@/lib/theme";
+import { X } from "lucide-react-native";
 import { useEffect, useMemo, useState } from "react";
 import {
   KeyboardAvoidingView,
@@ -23,6 +24,11 @@ export type DiscountSheetProps = {
   onApply: (percent: number) => void;
   onRemove: () => void;
   onCancel: () => void;
+  /**
+   * Desenha o sheet dentro de um Modal que já está aberto.
+   * Um segundo Modal no iOS não apresenta e trava o toque do app.
+   */
+  embedded?: boolean;
 };
 
 /**
@@ -38,6 +44,7 @@ export function DiscountSheet({
   onApply,
   onRemove,
   onCancel,
+  embedded = false,
 }: DiscountSheetProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -58,15 +65,11 @@ export function DiscountSheet({
   const overMax = parsedPct > maxPercent + 1e-9;
   const canApply = maxPercent > 0 && !overMax;
 
-  return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onCancel}
-    >
+  if (!visible) return null;
+
+  const sheet = (
       <KeyboardAvoidingView
-        style={styles.flex}
+        style={embedded ? styles.overlay : styles.flex}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
         <Pressable
@@ -87,7 +90,21 @@ export function DiscountSheet({
           ]}
         >
           <View style={[styles.handle, { backgroundColor: colors.border }]} />
-          <Text style={[styles.title, { color: colors.text }]}>Desconto</Text>
+          <View style={styles.headerRow}>
+            <Text style={[styles.title, { color: colors.text }]}>Desconto</Text>
+            <Pressable
+              onPress={onCancel}
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel="Fechar"
+              style={[
+                styles.closeBtn,
+                { backgroundColor: colors.surfaceMuted },
+              ]}
+            >
+              <X size={18} color={colors.textSecondary} strokeWidth={2.4} />
+            </Pressable>
+          </View>
           <Text
             style={[styles.subtitle, { color: colors.textMuted }]}
             numberOfLines={2}
@@ -178,6 +195,18 @@ export function DiscountSheet({
           </View>
         </View>
       </KeyboardAvoidingView>
+  );
+
+  if (embedded) return sheet;
+
+  return (
+    <Modal
+      visible
+      transparent
+      animationType="slide"
+      onRequestClose={onCancel}
+    >
+      {sheet}
     </Modal>
   );
 }
@@ -205,6 +234,11 @@ function parsePercentDraft(raw: string): number {
 
 const styles = StyleSheet.create({
   flex: { flex: 1, justifyContent: "flex-end" },
+  overlay: {
+    ...StyleSheet.absoluteFillObject,
+    justifyContent: "flex-end",
+    zIndex: 20,
+  },
   backdrop: {
     ...StyleSheet.absoluteFillObject,
   },
@@ -227,7 +261,20 @@ const styles = StyleSheet.create({
     borderRadius: 2,
     marginBottom: 8,
   },
-  title: { fontSize: 17, fontWeight: "800" },
+  headerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+  },
+  title: { flex: 1, fontSize: 17, fontWeight: "800" },
+  closeBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   subtitle: { fontSize: 13, fontWeight: "600", marginBottom: 4 },
   rowBetween: {
     flexDirection: "row",
@@ -251,14 +298,14 @@ const styles = StyleSheet.create({
     flex: 1,
     borderWidth: 1,
     borderRadius: 12,
-    paddingVertical: 12,
+    paddingVertical: 10,
     alignItems: "center",
   },
-  btnGhostTxt: { fontWeight: "800", fontSize: 13 },
+  btnGhostTxt: { fontWeight: "800", fontSize: 14 },
   btnPrimary: {
     flex: 1.2,
     borderRadius: 12,
-    paddingVertical: 12,
+    paddingVertical: 10,
     alignItems: "center",
   },
   btnPrimaryTxt: { color: "#fff", fontWeight: "800", fontSize: 14 },

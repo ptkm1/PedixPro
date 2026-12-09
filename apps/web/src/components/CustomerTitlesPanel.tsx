@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/table";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { formatMoneyAmount } from "@pedidos/shared";
 import { apiFetch } from "../lib/api";
 
 type TitleRow = {
@@ -146,10 +147,10 @@ export function CustomerTitlesPanel({ customerId }: { customerId: string }) {
                     {t.reference ?? "—"}
                   </TableCell>
                   <TableCell className="py-2 pr-2 tabular-nums">
-                    R$ {num(t.amount).toFixed(2)}
+                    R$ {formatMoneyAmount(num(t.amount))}
                   </TableCell>
                   <TableCell className="py-2 pr-2 tabular-nums">
-                    R$ {num(t.paidAmount).toFixed(2)}
+                    R$ {formatMoneyAmount(num(t.paidAmount))}
                   </TableCell>
                   <TableCell className="py-2 pr-2 whitespace-nowrap">
                     {new Date(t.dueDate).toLocaleString("pt-BR")}

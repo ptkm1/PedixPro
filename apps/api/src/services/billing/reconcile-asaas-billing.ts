@@ -1,4 +1,5 @@
 import {
+    formatMoneyAmount,
     getPlanDefinition,
     roundMoneyBrl,
     type PlanId,
@@ -315,7 +316,7 @@ export async function reconcileOrganizationBilling(
           Math.abs(subscriptionValue - expected) >= 0.02
         ) {
           issues.push(
-            `Valor no Asaas (R$ ${subscriptionValue.toFixed(2)}) difere do esperado para o plano ${getPlanDefinition(before.planId).name} (R$ ${expected.toFixed(2)}). O planId local é a fonte da verdade; o valor atualiza ao adicionar/remover assentos ou trocar de plano.`,
+            `Valor no Asaas (R$ ${formatMoneyAmount(subscriptionValue)}) difere do esperado para o plano ${getPlanDefinition(before.planId).name} (R$ ${formatMoneyAmount(expected)}). O planId local é a fonte da verdade; o valor atualiza ao adicionar/remover assentos ou trocar de plano.`,
           );
         }
       } catch {

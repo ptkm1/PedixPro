@@ -1,4 +1,5 @@
 import { Prisma, type OrderStatus } from "@prisma/client";
+import { shouldStampDelivered } from "./order-lifecycle-dates.js";
 import type { AccessPayload } from "../auth/jwt.js";
 import { prisma } from "../db.js";
 import {
@@ -91,6 +92,12 @@ export async function applyOrderStageChange(params: {
     params.actorUserId,
   );
 
+  const now = new Date();
+  const stampEmitted =
+    toStatus === "CONFIRMED" && fromStatus !== "CONFIRMED" && !existing.emittedAt;
+  const stampDelivered =
+    shouldStampDelivered(situation.code) && !existing.deliveredAt;
+
   const updated = await prisma.order.update({
     where: { id: params.orderId },
     data: {
@@ -99,6 +106,8 @@ export async function applyOrderStageChange(params: {
       ...(toStatus !== "PENDING_CREDIT_APPROVAL"
         ? { creditHoldReasons: Prisma.DbNull }
         : {}),
+      ...(stampEmitted ? { emittedAt: now } : {}),
+      ...(stampDelivered ? { deliveredAt: now } : {}),
     },
     include: orderStageInclude,
   });

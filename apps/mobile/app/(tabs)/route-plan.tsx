@@ -33,10 +33,7 @@ export default function RoutePlanScreen() {
         subtitle={`Raio ${s.radiusKm} km · clientes no mapa`}
       />
       <ScrollView
-        contentContainerStyle={[
-          styles.scroll,
-          { paddingBottom: MOBILE_TAB_SCROLL_BOTTOM },
-        ]}
+        contentContainerStyle={{ paddingBottom: MOBILE_TAB_SCROLL_BOTTOM }}
       >
         <View style={{ flexDirection: "row", gap: 6, padding: 10 }}>
           <View style={{ flex: 1 }}>

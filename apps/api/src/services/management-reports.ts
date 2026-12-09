@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../db.js";
 import { decToNum } from "../util/money.js";
+import { resolveOrderItemUnitCost } from "../util/order-item-cost.js";
 import { sellerLabelOrDirect } from "../util/order-seller-filter.js";
 import { calendarMonthBounds } from "./seller-metrics.js";
 
@@ -259,6 +260,7 @@ export async function buildMarginReport(params: {
           productName: true,
           quantity: true,
           unitPrice: true,
+          unitCost: true,
           product: {
             select: {
               costPrice: true,
@@ -292,8 +294,7 @@ export async function buildMarginReport(params: {
   for (const o of orders) {
     for (const it of o.items) {
       const revenue = decToNum(it.unitPrice) * it.quantity;
-      const unitCost =
-        it.product.costPrice != null ? decToNum(it.product.costPrice) : null;
+      const unitCost = resolveOrderItemUnitCost(it);
       const cost = unitCost != null ? unitCost * it.quantity : 0;
       if (unitCost == null) linesMissingCost += 1;
 

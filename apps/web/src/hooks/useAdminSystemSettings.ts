@@ -8,6 +8,7 @@ import { apiFetch } from "@/lib/api";
 export type OrderSyncMode = "AUTO" | "MANUAL";
 export type CustomerRegistrationMode = "AUTO" | "REQUIRE_APPROVAL";
 export type CatalogPriceDisplayMode = "ALL" | "LOWEST" | "HIGHEST";
+export type OrderPrintFormat = "A4" | "MM80";
 
 export type SystemSettings = {
   orderSyncMode: OrderSyncMode;
@@ -15,6 +16,8 @@ export type SystemSettings = {
   sellerShowUnassignedCustomers: boolean;
   customerRegistrationMode: CustomerRegistrationMode;
   sellerCanEditQueuedSales: boolean;
+  printOrderOnRelease: boolean;
+  printOrderOnReleaseFormat: OrderPrintFormat;
   autoInactivateCustomersAfterMonths: boolean;
   homeIndicators: HomeIndicatorKey[];
   homeIndicatorLimit: number | null;
