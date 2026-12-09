@@ -32,6 +32,7 @@
     "bwip-js": "^4.11.2",
     "dotenv": "^17.4.2",
     "fastify": "^5.8.5",
+    "groq-sdk": "^1.6.0",
     "jsonwebtoken": "^9.0.3",
     "node-forge": "^1.4.0",
     "pdfkit": "^0.18.0",
