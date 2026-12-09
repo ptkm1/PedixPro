@@ -11,18 +11,42 @@ import { useOfflineOutboxCounts } from "../../lib/useOfflineOutboxCounts";
 export type SellerOrderListItem = {
   id: string;
   status: string;
+  orderNumber?: number | null;
   totalAmount: unknown;
   createdAt: string;
   customerId?: string | null;
+  sellerId?: string | null;
   paymentConditionId?: string | null;
   customer: {
     name: string;
     cnpj?: string | null;
+    cpf?: string | null;
     legalName?: string | null;
     tradeName?: string | null;
     city?: string | null;
+    state?: string | null;
+    neighborhood?: string | null;
+    street?: string | null;
+    phone?: string | null;
+    latitude?: unknown;
+    longitude?: unknown;
+  } | null;
+  paymentCondition?: {
+    id: string;
+    code?: string | null;
+    name: string;
+    days?: number | null;
+    installmentDays?: number[];
+  } | null;
+  priceTable?: { id: string; name: string } | null;
+  situation?: {
+    id: string;
+    code: string;
+    name: string;
+    mapsToCancel?: boolean;
   } | null;
   items: {
+    id?: string;
     productId?: string;
     quantity: number;
     productName: string;

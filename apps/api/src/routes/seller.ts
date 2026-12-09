@@ -376,8 +376,23 @@ export const sellerRoutes: FastifyPluginAsync = async (app) => {
         customer: true,
         items: true,
         situation: {
-          select: { id: true, code: true, name: true },
+          select: {
+            id: true,
+            code: true,
+            name: true,
+            mapsToCancel: true,
+          },
         },
+        paymentCondition: {
+          select: {
+            id: true,
+            code: true,
+            name: true,
+            days: true,
+            installmentDays: true,
+          },
+        },
+        priceTable: { select: { id: true, name: true } },
         seller: {
           include: { user: { select: { name: true, phone: true } } },
         },
