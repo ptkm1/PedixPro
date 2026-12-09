@@ -414,11 +414,25 @@ export const sellerRoutes: FastifyPluginAsync = async (app) => {
             id: true,
             name: true,
             tradeName: true,
-            document: true,
+            legalName: true,
+            cnpj: true,
+            cpf: true,
+            phone: true,
+            city: true,
+            state: true,
+            neighborhood: true,
+            street: true,
+            number: true,
           },
         },
         paymentCondition: {
-          select: { id: true, code: true, name: true },
+          select: {
+            id: true,
+            code: true,
+            name: true,
+            days: true,
+            installmentDays: true,
+          },
         },
         priceTable: { select: { id: true, name: true } },
         items: {
@@ -427,7 +441,12 @@ export const sellerRoutes: FastifyPluginAsync = async (app) => {
           },
         },
         situation: {
-          select: { id: true, code: true, name: true },
+          select: {
+            id: true,
+            code: true,
+            name: true,
+            mapsToCancel: true,
+          },
         },
         seller: {
           include: { user: { select: { name: true, phone: true } } },

@@ -114,6 +114,8 @@ A borda do card é tingida em vermelho para cancelados e âmbar para pendentes d
 | `apps/mobile/components/molecules/SalesOrderCard/` | Card rico do pedido |
 | `apps/api/src/routes/seller.ts` | Inclusão de pagamento, tabela e `mapsToCancel` na listagem |
 
+Detalhe do pedido: [`sale-detail-screen-redesign.md`](./sale-detail-screen-redesign.md).
+
 ## Validação
 
 ```bash
