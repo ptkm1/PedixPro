@@ -7,6 +7,7 @@ import {
   completeOrgChat,
   streamOrgChat,
 } from "../services/ai/chat/chat-service.js";
+import { loadChatOrgSnapshot } from "../services/ai/chat/chat-data.js";
 import { createGroqChatProvider } from "../services/ai/chat/groq-provider.js";
 import { CHAT_PROMPT_IDS } from "../services/ai/chat/prompts.js";
 import {
@@ -44,6 +45,18 @@ function sendHttpError(reply: FastifyReply, http: ChatHttpError) {
       ? { retryAfterSeconds: http.retryAfterSeconds }
       : {}),
   });
+}
+
+async function readOrgDataContext(
+  organizationId: string,
+  log: { warn: (obj: unknown) => void },
+): Promise<string | null> {
+  try {
+    return await loadChatOrgSnapshot(organizationId);
+  } catch {
+    log.warn({ event: "ai_chat_data_unavailable", organizationId });
+    return null;
+  }
 }
 
 function logChatFailure(
@@ -100,6 +113,7 @@ export const aiChatRoutes: FastifyPluginAsync = async (app) => {
     };
     req.raw.on("close", onClose);
 
+    const dataContext = await readOrgDataContext(auth.organizationId, req.log);
     try {
       const result = await completeOrgChat({
         organizationId: auth.organizationId,
@@ -107,6 +121,7 @@ export const aiChatRoutes: FastifyPluginAsync = async (app) => {
         messages: body.data.messages,
         idempotencyKey: body.data.idempotencyKey,
         promptId: body.data.promptId,
+        dataContext,
         provider: createGroqChatProvider(),
         settings,
         signal: controller.signal,
@@ -187,6 +202,7 @@ export const aiChatRoutes: FastifyPluginAsync = async (app) => {
       reply.raw.write(`data: ${JSON.stringify(payload)}\n\n`);
     };
 
+    const dataContext = await readOrgDataContext(auth.organizationId, req.log);
     try {
       for await (const event of streamOrgChat({
         organizationId: auth.organizationId,
@@ -194,6 +210,7 @@ export const aiChatRoutes: FastifyPluginAsync = async (app) => {
         messages: body.data.messages,
         idempotencyKey: body.data.idempotencyKey,
         promptId: body.data.promptId,
+        dataContext,
         provider: createGroqChatProvider(),
         settings,
         signal: controller.signal,
