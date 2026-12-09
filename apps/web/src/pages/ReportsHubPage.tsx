@@ -20,6 +20,7 @@ type ReportLink = {
   planFeature?: PlanFeature;
   permission?: Parameters<typeof canRead>[1];
   openSalesMonitoring?: boolean;
+  adminOnly?: boolean;
 };
 
 type ReportCategory = {
@@ -41,6 +42,14 @@ const CATEGORIES: ReportCategory[] = [
         description:
           "Painel analítico do dia a dia: totais, ranking, carteira e giro.",
         planFeature: "insights",
+      },
+      {
+        to: "/relatorios/insight-mensal",
+        title: "Insight mensal",
+        description:
+          "Relatórios do mês desta empresa e a leitura da IA em cima deles.",
+        planFeature: "reports_ai",
+        adminOnly: true,
       },
     ],
   },
@@ -244,6 +253,7 @@ export function ReportsHubPage() {
   const categories = CATEGORIES.map((cat) => ({
     ...cat,
     items: cat.items.filter((item) => {
+      if (item.adminOnly && user?.role !== "ADMIN") return false;
       if (!userHasPlanFeature(user, item.planFeature)) return false;
       if (
         item.permission &&

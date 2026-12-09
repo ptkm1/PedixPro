@@ -401,6 +401,7 @@ model Organization {
   dailyInsights         OrganizationDailyInsight[]
   aiIndicator           OrganizationAiIndicator?
   aiUsageEvents         AiUsageEvent[]
+  monthlyInsights       OrganizationMonthlyInsight[]
   subscription          OrganizationSubscription?
   checkoutIntents       CheckoutIntent[]
   orderExpeditions      OrderExpedition[]
@@ -444,6 +445,31 @@ model AiUsageEvent {
 
   @@index([organizationId, createdAt])
   @@index([organizationId, kind, createdAt])
+}
+
+/// Relatórios do mês + insight Groq (1 por organização por mês civil).
+model OrganizationMonthlyInsight {
+  id                 String       @id @default(cuid())
+  organizationId     String
+  organization       Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// Mês civil no fuso do job (YYYY-MM).
+  periodKey          String
+  /// Agregados calculados no servidor, sem documento de cliente.
+  reports            Json
+  /// Insight tipado: narrativas dos relatórios + seções.
+  insight            Json
+  model              String
+  promptTokens       Int          @default(0)
+  completionTokens   Int          @default(0)
+  totalTokens        Int          @default(0)
+  estimatedCostUsd   Decimal?     @db.Decimal(12, 6)
+  /// manual | cron
+  source             String
+  generatedAt        DateTime     @default(now())
+  generatedByUserId  String?
+
+  @@unique([organizationId, periodKey])
+  @@index([organizationId, generatedAt])
 }
 
 /// Resumo matinal baseado em regras (1 por org por dia civil America/Sao_Paulo).

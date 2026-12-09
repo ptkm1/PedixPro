@@ -136,6 +136,13 @@ export const DASHBOARD_NAV: NavItem[] = [
     resource: "reports",
   },
   {
+    to: "/relatorios/insight-mensal",
+    label: "Insight mensal",
+    icon: Sparkles,
+    resource: "reports",
+    planFeature: "reports_ai",
+  },
+  {
     to: "/indicadores/ia",
     label: "Indicadores IA",
     icon: Sparkles,
@@ -271,7 +278,11 @@ export function navForRole(
 
   return DASHBOARD_NAV.filter((item) => {
     if (!userHasPlanFeature(user, item.planFeature)) return false;
-    if (item.to === "/indicadores/ia" || item.to === "/assistente") {
+    if (
+      item.to === "/indicadores/ia" ||
+      item.to === "/assistente" ||
+      item.to === "/relatorios/insight-mensal"
+    ) {
       return user.role === "ADMIN";
     }
     if (item.to === "/configuracoes") {
@@ -305,6 +316,7 @@ const OFF_NAV_PLAN_FEATURES: { prefix: string; feature: PlanFeature }[] = [
   { prefix: "/relatorios/produtos/mais-vendidos", feature: "reports_advanced" },
   { prefix: "/relatorios/produtos/positivacao", feature: "reports_advanced" },
   { prefix: "/relatorios/gestao", feature: "reports_advanced" },
+  { prefix: "/relatorios/insight-mensal", feature: "reports_ai" },
 ];
 
 export function planFeatureForPath(pathname: string): PlanFeature | null {

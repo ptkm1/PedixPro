@@ -5,6 +5,7 @@ import { scheduleCustomerInactivationCron } from "./services/customer-inactivati
 import { readEmailOutboundConfig } from "./services/email-send.js";
 import { ensureFiscalCatalogImported } from "./services/fiscal/fiscal-catalog.js";
 import { scheduleFiscalTransmitCron } from "./services/fiscal-transmit-cron.js";
+import { scheduleMonthlyInsightsCron } from "./services/ai/monthly-insight-cron.js";
 import { scheduleMorningBriefCron } from "./services/morning-brief-cron.js";
 import { scheduleStockExpiryCron } from "./services/stock-expiry-cron.js";
 
@@ -61,6 +62,7 @@ try {
   }
   scheduleStockExpiryCron(app.log);
   scheduleMorningBriefCron(app.log);
+  scheduleMonthlyInsightsCron(app.log);
   scheduleFiscalTransmitCron(app.log);
   scheduleCustomerInactivationCron(app.log);
 } catch (err) {

@@ -189,6 +189,23 @@ export type {
   AiIndicatorsStatus,
 } from "./ai-indicators.js";
 export {
+  MONTHLY_INSIGHT_SECTION_IDS,
+  MONTHLY_REPORT_IDS,
+} from "./monthly-insight.js";
+export type {
+  MonthlyInsightItem,
+  MonthlyInsightPayload,
+  MonthlyInsightRecord,
+  MonthlyInsightSection,
+  MonthlyInsightSectionId,
+  MonthlyInsightSeverity,
+  MonthlyInsightSource,
+  MonthlyInsightStatus,
+  MonthlyReportId,
+  MonthlyReportNarrative,
+  MonthlyReportsSnapshot,
+} from "./monthly-insight.js";
+export {
   APP_BRAND_BACKGROUND,
   APP_BRAND_BORDER,
   APP_BRAND_LILAC,
