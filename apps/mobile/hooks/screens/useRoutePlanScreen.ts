@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { RoutePlanMapRef } from "../../components/RoutePlanMap";
 import type { RouteListCustomer } from "../../components/molecules/RouteCustomerListItem";
 import { useConfirm } from "../../context/ConfirmContext";
+import { useLocationDisclosure } from "../../context/LocationDisclosureContext";
 import { apiFetch } from "../../lib/api";
 import type {
     DirectionsRouteResp,
@@ -29,6 +30,7 @@ export type RouteRadiusKm = (typeof RADIUS_OPTIONS)[number];
 export function useRoutePlanScreen() {
   const router = useRouter();
   const { alert, confirm, choose } = useConfirm();
+  const locationConsent = useLocationDisclosure();
   const qc = useQueryClient();
   const mapRef = useRef<RoutePlanMapRef>(null);
 
@@ -71,10 +73,10 @@ export function useRoutePlanScreen() {
   const setLocationTracking = useCallback(
     async (enabled: boolean) => {
       if (enabled) {
-        // Disclosure in-app imediatamente antes dos prompts FG/BG do SO.
+        // Declaração em tela cheia antes de cada prompt do sistema (FG e, em seguida, segundo plano).
         const result = await requestLocationPermissions({
           purpose: "background_tracking",
-          confirm,
+          consent: locationConsent,
         });
         if (!result.granted) {
           if (!result.declinedDisclosure) {
@@ -88,7 +90,7 @@ export function useRoutePlanScreen() {
       }
       await setLocationTrackingEnabled(enabled);
     },
-    [confirm],
+    [locationConsent],
   );
 
   const applyGrantedCoords = useCallback(
@@ -101,7 +103,7 @@ export function useRoutePlanScreen() {
         if (opts.requestIfNeeded) {
           const result = await requestLocationPermissions({
             purpose: "foreground_map",
-            confirm,
+            consent: locationConsent,
           });
           setPerm(result.foreground);
           if (!result.granted) {
@@ -135,7 +137,7 @@ export function useRoutePlanScreen() {
         setLocPending(false);
       }
     },
-    [confirm],
+    [locationConsent],
   );
 
   const refreshLocation = useCallback(async () => {

@@ -71,6 +71,12 @@ export function MiniMapThumb(props: MiniMapThumbProps) {
           toolbarEnabled={false}
           moveOnMarkerPress={false}
           pointerEvents="none"
+          // Mapa do cliente (detalhe da venda e entrega). Não é a posição
+          // do aparelho: a camada "minha localização" fica desligada para
+          // o MapView não disparar o diálogo nativo de permissão.
+          showsUserLocation={false}
+          showsMyLocationButton={false}
+          followsUserLocation={false}
         >
           <Marker
             coordinate={{ latitude, longitude }}

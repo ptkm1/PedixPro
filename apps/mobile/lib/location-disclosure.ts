@@ -1,5 +1,4 @@
 import * as Location from "expo-location";
-import { InteractionManager } from "react-native";
 import { PRIVACY_LINKS } from "./privacy-preferences";
 
 export type LocationDisclosurePurpose =
@@ -7,104 +6,127 @@ export type LocationDisclosurePurpose =
   | "foreground_customer"
   | "background_tracking";
 
-export type LocationConfirmFn = (options: {
+/** Texto da declaração em destaque. O botão de consentimento é sempre explícito. */
+export type LocationDisclosureCopy = {
   title: string;
-  description: string;
-  confirmLabel?: string;
-  cancelLabel?: string;
-}) => Promise<boolean>;
+  collected: string;
+  reason: string;
+  confirmLabel: string;
+};
 
-const DISCLOSURES: Record<
-  LocationDisclosurePurpose,
-  { title: string; description: string; confirmLabel: string }
-> = {
+/**
+ * Resolve `true` quando o usuário toca em concordar.
+ * A declaração permanece na tela até `dismiss()` — o prompt do sistema
+ * abre por cima dela, nunca por cima do mapa.
+ * Resolve `false` (e esconde a declaração) se o usuário recusa.
+ */
+export type LocationConfirmFn = (
+  copy: LocationDisclosureCopy,
+) => Promise<boolean>;
+
+export type LocationConsent = {
+  confirm: LocationConfirmFn;
+  dismiss: () => void;
+};
+
+const DISCLOSURES: Record<LocationDisclosurePurpose, LocationDisclosureCopy> = {
   foreground_map: {
-    title: "Permitir localização?",
-    description:
-      "O PedixPro coleta a sua localização precisa para mostrar o mapa de rota, clientes próximos e check-in de visitas enquanto o app estiver em uso. Os dados são usados só para a operação comercial da sua organização e não são vendidos. Detalhes: " +
-      PRIVACY_LINKS.privacyPolicy,
-    confirmLabel: "Continuar",
+    title: "O PedixPro coleta sua localização",
+    collected:
+      "A localização precisa deste aparelho (GPS), enquanto o app estiver em uso.",
+    reason:
+      "Para mostrar a sua posição no mapa de rota, listar clientes próximos e registrar o check-in de visitas. Os dados servem só à operação comercial da sua organização e não são vendidos.",
+    confirmLabel: "Concordo",
   },
   foreground_customer: {
-    title: "Usar localização do aparelho?",
-    description:
-      "O PedixPro acessará sua localização precisa uma vez para gravar as coordenadas do endereço do cliente. Não coletamos localização em segundo plano neste fluxo. Detalhes: " +
-      PRIVACY_LINKS.privacyPolicy,
-    confirmLabel: "Continuar",
+    title: "O PedixPro coleta sua localização",
+    collected:
+      "A localização precisa deste aparelho (GPS), uma única vez, neste cadastro.",
+    reason:
+      "Para gravar as coordenadas do endereço do cliente. Não coletamos localização em segundo plano neste fluxo. Os dados ficam no cadastro da sua organização e não são vendidos.",
+    confirmLabel: "Concordo",
   },
   background_tracking: {
-    title: "Ativar rastreamento de rota?",
-    description:
-      "O PedixPro coleta e transmite a sua localização precisa para a gestão da sua organização acompanhar rotas e visitas de trabalho. A coleta pode continuar em segundo plano, quando o app estiver fechado ou não estiver em uso, até você desativar este recurso. Em seguida o sistema pedirá a permissão de localização. Detalhes: " +
-      PRIVACY_LINKS.privacyPolicy,
-    confirmLabel: "Ativar rastreamento",
+    title: "O PedixPro coleta sua localização",
+    collected:
+      "A localização precisa deste aparelho (GPS) durante o uso do app e também em segundo plano.",
+    reason:
+      "Para a gestão da sua organização acompanhar rotas e visitas de trabalho. A coleta pode continuar mesmo com o app fechado ou sem uso, até você desativar o rastreamento. Os dados não são vendidos.",
+    confirmLabel: "Concordo",
   },
 };
 
-/** Disclosure específico imediatamente antes do prompt de background do SO. */
-const BACKGROUND_RUNTIME_DISCLOSURE = {
-  title: "Permitir localização em segundo plano?",
-  description:
-    "O PedixPro coleta localização precisa mesmo quando o app está fechado ou não está em uso, para o rastreamento de rota continuar ativo. As coordenadas serão enviadas à gestão da sua organização até você desativar o rastreamento. Em seguida o Android pedirá \"Permitir o tempo todo\". Detalhes: " +
-    PRIVACY_LINKS.privacyPolicy,
-  confirmLabel: "Permitir em segundo plano",
+/**
+ * Declaração própria, imediatamente antes do prompt de localização
+ * em segundo plano ("Permitir o tempo todo").
+ */
+const BACKGROUND_RUNTIME_DISCLOSURE: LocationDisclosureCopy = {
+  title: "Localização com o app fechado",
+  collected:
+    "A localização precisa deste aparelho continua sendo coletada mesmo quando o PedixPro está fechado ou não está em uso.",
+  reason:
+    "Para o rastreamento de rota não parar no meio da jornada. As coordenadas são enviadas à gestão da sua organização até você desativar o rastreamento. Em seguida, o sistema pede a permissão de localização em segundo plano.",
+  confirmLabel: "Concordo",
 };
 
 export type LocationPermissionResult = {
   granted: boolean;
   foreground: Location.PermissionStatus;
   background?: Location.PermissionStatus;
-  /** Usuário recusou o disclosure in-app (não chegou ao prompt do SO). */
+  /** Usuário recusou a declaração no app (não chegou ao prompt do sistema). */
   declinedDisclosure?: boolean;
 };
 
+export const LOCATION_PRIVACY_POLICY_URL = PRIVACY_LINKS.privacyPolicy;
+
 /**
- * Garante que o modal in-app sumiu antes do prompt do SO.
- * Sem isso o diálogo do Android pode abrir por cima do disclosure
- * (setState do Confirm é assíncrono) e o Play rejeita por falta de
- * declaração "imediatamente precedente".
+ * Sai do evento de toque antes do prompt do sistema.
+ * A declaração continua montada; só não pode ser no mesmo frame do botão,
+ * senão o Android às vezes engole o diálogo de permissão.
  */
-function waitForInAppDisclosureDismiss(): Promise<void> {
+function waitForTouchToFinish(): Promise<void> {
   return new Promise((resolve) => {
     requestAnimationFrame(() => {
-      InteractionManager.runAfterInteractions(() => {
-        // Margem extra: Modal RN + animação Android costumam > 300ms.
-        setTimeout(resolve, 500);
-      });
+      setTimeout(resolve, 80);
     });
   });
 }
 
-async function confirmDisclosure(
-  confirm: LocationConfirmFn,
-  copy: { title: string; description: string; confirmLabel: string },
-): Promise<boolean> {
-  const accepted = await confirm({
-    title: copy.title,
-    description: copy.description,
-    confirmLabel: copy.confirmLabel,
-    cancelLabel: "Agora não",
-  });
-  if (accepted) {
-    await waitForInAppDisclosureDismiss();
+async function promptAfterDisclosure(
+  consent: LocationConsent,
+  copy: LocationDisclosureCopy,
+  request: () => Promise<Location.PermissionStatus>,
+): Promise<
+  | { accepted: false }
+  | { accepted: true; status: Location.PermissionStatus }
+> {
+  const accepted = await consent.confirm(copy);
+  if (!accepted) return { accepted: false };
+  try {
+    await waitForTouchToFinish();
+    const status = await request();
+    return { accepted: true, status };
+  } finally {
+    consent.dismiss();
   }
-  return accepted;
 }
 
 /**
  * Único ponto que chama requestForeground/BackgroundPermissions.
- * Ordem obrigatória (Play Prominent Disclosure):
- * 1) disclosure in-app → 2) aceite explícito → 3) modal some → 4) runtime.
- * Background: disclosure próprio imediatamente antes de requestBackground.
+ * Ordem obrigatória (Play — prominent disclosure):
+ * 1) declaração em destaque no app
+ * 2) toque em Concordo
+ * 3) só então o prompt do sistema, ainda com a declaração por baixo
+ * Sem o concordar, nenhuma chamada de permissão.
  */
 export async function requestLocationPermissions(input: {
   purpose: LocationDisclosurePurpose;
-  confirm: LocationConfirmFn;
+  consent: LocationConsent;
 }): Promise<LocationPermissionResult> {
   const fgCurrent = await Location.getForegroundPermissionsAsync();
   const needsBackground = input.purpose === "background_tracking";
 
-  let bgCurrent = needsBackground
+  const bgCurrent = needsBackground
     ? await Location.getBackgroundPermissionsAsync()
     : null;
 
@@ -121,22 +143,25 @@ export async function requestLocationPermissions(input: {
     };
   }
 
-  const copy = DISCLOSURES[input.purpose];
-  const accepted = await confirmDisclosure(input.confirm, copy);
-
-  if (!accepted) {
-    return {
-      granted: false,
-      foreground: fgCurrent.status,
-      background: bgCurrent?.status,
-      declinedDisclosure: true,
-    };
-  }
-
   let foreground = fgCurrent.status;
   if (foreground !== Location.PermissionStatus.GRANTED) {
-    const req = await Location.requestForegroundPermissionsAsync();
-    foreground = req.status;
+    const prompted = await promptAfterDisclosure(
+      input.consent,
+      DISCLOSURES[input.purpose],
+      async () => {
+        const req = await Location.requestForegroundPermissionsAsync();
+        return req.status;
+      },
+    );
+    if (!prompted.accepted) {
+      return {
+        granted: false,
+        foreground,
+        background: bgCurrent?.status,
+        declinedDisclosure: true,
+      };
+    }
+    foreground = prompted.status;
   }
 
   if (foreground !== Location.PermissionStatus.GRANTED) {
@@ -152,13 +177,15 @@ export async function requestLocationPermissions(input: {
     return { granted: true, foreground, background };
   }
 
-  // Sempre reexibir disclosure imediatamente antes do prompt BG do SO —
-  // o diálogo FG do SO não pode quebrar a cadeia disclosure→BG.
-  const acceptedBg = await confirmDisclosure(
-    input.confirm,
+  const promptedBg = await promptAfterDisclosure(
+    input.consent,
     BACKGROUND_RUNTIME_DISCLOSURE,
+    async () => {
+      const req = await Location.requestBackgroundPermissionsAsync();
+      return req.status;
+    },
   );
-  if (!acceptedBg) {
+  if (!promptedBg.accepted) {
     return {
       granted: false,
       foreground,
@@ -166,9 +193,7 @@ export async function requestLocationPermissions(input: {
       declinedDisclosure: true,
     };
   }
-
-  const reqBg = await Location.requestBackgroundPermissionsAsync();
-  background = reqBg.status;
+  background = promptedBg.status;
 
   return {
     granted: background === Location.PermissionStatus.GRANTED,
