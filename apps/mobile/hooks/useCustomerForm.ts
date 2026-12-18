@@ -1,5 +1,6 @@
 import { useAuth } from "@/context/AuthContext";
 import { useConfirm } from "@/context/ConfirmContext";
+import { useLocationDisclosure } from "@/context/LocationDisclosureContext";
 import { apiFetch } from "@/lib/api";
 import { requestLocationPermissions } from "@/lib/location-disclosure";
 import { canAssignSaleSeller } from "@/lib/seller-login-messages";
@@ -33,7 +34,8 @@ function parseCoord(value: unknown): number | null {
 export function useCustomerForm(customerId?: string) {
   const router = useRouter();
   const { user } = useAuth();
-  const { alert, confirm } = useConfirm();
+  const { alert } = useConfirm();
+  const locationConsent = useLocationDisclosure();
   const qc = useQueryClient();
   const [step, setStep] = useState(0);
   const [form, setForm] = useState<CustomerFormValues>(emptyCustomerForm());
@@ -128,7 +130,7 @@ export function useCustomerForm(customerId?: string) {
     try {
       const result = await requestLocationPermissions({
         purpose: "foreground_customer",
-        confirm,
+        consent: locationConsent,
       });
       if (!result.granted) {
         if (!result.declinedDisclosure) {
@@ -155,7 +157,7 @@ export function useCustomerForm(customerId?: string) {
     } finally {
       setLocationLoading(false);
     }
-  }, [alert, confirm]);
+  }, [alert, locationConsent]);
 
   const save = useMutation({
     mutationFn: async () => {
